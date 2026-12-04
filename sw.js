@@ -1,6 +1,6 @@
 // Service worker: caches the app shell so the app opens and works offline.
 // Bump VERSION whenever you change files that should be re-downloaded.
-const VERSION = 'pattern-deck-v2';
+const VERSION = 'pattern-deck-v3';
 
 const SHELL = [
   './',

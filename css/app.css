@@ -320,20 +320,22 @@ pre.code {
 .tok-type { color: var(--type); }
 .tok-ann { color: var(--muted); }
 
-/* Wrapped code: long lines wrap, and continuation lines sit 4 columns past the line's own
-   indentation so nesting stays readable on a narrow screen. */
+/* Wrapped code for a narrow screen: each indent level shows at half width (4 spaces → 2
+   columns), and a wrapped line continues 2 columns past its own indentation. */
 .code.wrap {
-  padding: 12px 14px;
+  padding: 12px 10px;
   font: 13px/1.6 var(--mono); color: var(--text-2);
   background: var(--surface-2); border-radius: 14px;
   user-select: text; -webkit-user-select: text;
 }
 .code.wrap .cl {
-  padding-left: calc((var(--i) + 4) * 1ch);
-  text-indent: -4ch;
+  padding-left: calc((var(--i) * 0.5 + 2) * 1ch);
+  text-indent: -2ch;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; /* break at spaces or <wbr> points; split a name only if it can't fit */
 }
+.flashcard.is-back { padding: 18px 16px; }
+.flashcard.is-back .code { margin: 0 -6px; }
 
 .solutions { display: flex; flex-direction: column; gap: 12px; }
 .sol-tabs { grid-auto-columns: max-content; overflow-x: auto; scrollbar-width: none; }
