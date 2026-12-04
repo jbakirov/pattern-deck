@@ -177,8 +177,12 @@ export function renderCode(code, { wrap = true } = {}) {
   const raw = String(code || '').replace(/\t/g, '    ').replace(/\s+$/, '').split('\n');
   if (!wrap) return `<pre class="code"><code>${highlight(raw.join('\n'))}</code></pre>`;
   const indents = raw.map((l) => l.match(/^ */)[0].length);
-  // Also allow a line break right after "(" (tags and entities never contain one).
-  const html = highlightLines(raw.map((l) => l.trimStart())).map((h) => h.replace(/\(/g, '(<wbr>'));
+  // Allow a line break right after "(" (tags and entities never contain one), and forbid one
+  // right after "-" (browsers break there by default, splitting "--" and "->"). The word
+  // joiner (U+2060) goes only into text, never inside a tag's class name.
+  const html = highlightLines(raw.map((l) => l.trimStart())).map((h) => h
+    .replace(/\(/g, '(<wbr>')
+    .replace(/(^|>)([^<]*)/g, (_, gt, text) => gt + text.replace(/-/g, '-⁠')));
   return `<div class="code wrap">${html.map((h, i) =>
     `<div class="cl" style="--i:${indents[i]}">${h || '​'}</div>`).join('')}</div>`;
 }
