@@ -1,17 +1,12 @@
 import { getAllCards, putCard, deleteCard } from '../db.js';
-import { blankCard, cardIdFor, loadCatalog } from '../data.js';
+import { blankCard, blankSolution, cardIdFor, getSolutions, loadCatalog, SOLUTION_LABELS } from '../data.js';
 import { newSrs } from '../srs.js';
-import { esc, icon, DIFFICULTIES, titleFromSlug, toast } from '../util.js';
+import { esc, icon, DIFFICULTIES, LANGUAGES, titleFromSlug, toast } from '../util.js';
 
 const PRESET_PATTERNS = [
   'Arrays & Hashing', 'Two Pointers', 'Sliding Window', 'Stack', 'Binary Search',
   'Linked List', 'Trees', 'Tries', 'Heap', 'Backtracking', 'Graphs',
   'Dynamic Programming', 'Greedy', 'Intervals', 'Math', 'Bit Manipulation',
-];
-
-const LANGUAGES = [
-  ['python', 'Python'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['java', 'Java'],
-  ['cpp', 'C++'], ['csharp', 'C#'], ['go', 'Go'], ['kotlin', 'Kotlin'], ['swift', 'Swift'], ['rust', 'Rust'],
 ];
 
 const CONFIDENCE = [['help', 'Needed help'], ['struggled', 'Struggled'], ['solo', 'Solved solo']];
@@ -29,6 +24,8 @@ export async function render(root, params, isStale) {
 
   const card = existing ? structuredClone(existing) : blankCard(null);
   const selected = new Set(card.patterns);
+  const solutions = getSolutions(card).map((s) => ({ ...s }));
+  if (!solutions.length) solutions.push(blankSolution('Brute force'));
   const allPatterns = [...new Set([...PRESET_PATTERNS, ...cards.flatMap((c) => c.patterns), ...card.patterns])];
   let confidence = 'struggled';
   let titleWasAutoFilled = false;
@@ -89,23 +86,12 @@ export async function render(root, params, isStale) {
 
       <div class="field">
         <div class="label-row">
-          <label for="f-code">Solution <span class="opt">(optional)</span></label>
-          <select id="f-lang" aria-label="Language">
-            ${LANGUAGES.map(([v, l]) => `<option value="${v}"${card.language === v ? ' selected' : ''}>${l}</option>`).join('')}
-          </select>
+          <span class="flabel">Solutions</span>
+          <span class="muted small">brute force → optimized</span>
         </div>
-        <textarea id="f-code" class="mono code-input" rows="7" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste your solution">${esc(card.code)}</textarea>
-      </div>
-
-      <div class="grid2">
-        <div class="field">
-          <label for="f-time">Time</label>
-          <input id="f-time" class="mono" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(card.time)}" placeholder="O(n)">
-        </div>
-        <div class="field">
-          <label for="f-space">Space</label>
-          <input id="f-space" class="mono" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(card.space)}" placeholder="O(1)">
-        </div>
+        <div id="solutions" class="stack-10"></div>
+        <datalist id="sol-labels">${SOLUTION_LABELS.map((l) => `<option value="${l}"></option>`).join('')}</datalist>
+        <button type="button" class="btn secondary block" id="add-sol">${icon('plus', 18)}Add another solution</button>
       </div>
 
       <div class="field">
@@ -154,6 +140,49 @@ export async function render(root, params, isStale) {
   $('#addpat').addEventListener('click', addPattern);
   $('#f-newpat').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); addPattern(); }
+  });
+
+  // ---- Solutions ----
+  const NO_AUTOCORRECT = 'autocapitalize="off" autocorrect="off" spellcheck="false"';
+  function drawSolutions() {
+    $('#solutions').innerHTML = solutions.map((s, i) => `
+      <fieldset class="sol-edit" data-i="${i}">
+        <legend class="visually-hidden">Solution ${i + 1}</legend>
+        <div class="sol-edit-head">
+          <input data-f="label" list="sol-labels" value="${esc(s.label)}" aria-label="Solution ${i + 1} name" placeholder="Brute force">
+          <select data-f="language" aria-label="Solution ${i + 1} language">
+            ${LANGUAGES.map(([v, l]) => `<option value="${v}"${s.language === v ? ' selected' : ''}>${l}</option>`).join('')}
+          </select>
+          ${solutions.length > 1 ? `<button type="button" class="icon-btn" data-remove aria-label="Remove solution ${i + 1}">${icon('close', 16)}</button>` : ''}
+        </div>
+        <textarea data-f="code" class="mono code-input" rows="8" ${NO_AUTOCORRECT} aria-label="Solution ${i + 1} code" placeholder="Paste the code">${esc(s.code)}</textarea>
+        <div class="grid2">
+          <input data-f="time" class="mono" ${NO_AUTOCORRECT} value="${esc(s.time)}" aria-label="Solution ${i + 1} time complexity" placeholder="Time: O(n)">
+          <input data-f="space" class="mono" ${NO_AUTOCORRECT} value="${esc(s.space)}" aria-label="Solution ${i + 1} space complexity" placeholder="Space: O(1)">
+        </div>
+        <textarea data-f="explanation" rows="2" aria-label="Solution ${i + 1} explanation" placeholder="Why this complexity, e.g. each index enters and leaves the window once">${esc(s.explanation)}</textarea>
+      </fieldset>`).join('');
+  }
+  drawSolutions();
+  $('#solutions').addEventListener('input', (e) => {
+    const field = e.target.dataset.f;
+    const box = e.target.closest('[data-i]');
+    if (field && box) solutions[Number(box.dataset.i)][field] = e.target.value;
+  });
+  $('#solutions').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove]');
+    if (!btn) return;
+    const i = Number(btn.closest('[data-i]').dataset.i);
+    const s = solutions[i];
+    if ((s.code.trim() || s.explanation.trim()) && !confirm(`Remove “${s.label || 'this solution'}”?`)) return;
+    solutions.splice(i, 1);
+    drawSolutions();
+  });
+  $('#add-sol').addEventListener('click', () => {
+    const used = new Set(solutions.map((s) => s.label));
+    solutions.push(blankSolution(SOLUTION_LABELS.find((l) => !used.has(l)) || 'Alternative'));
+    drawSolutions();
+    $('#solutions').lastElementChild.querySelector('[data-f="code"]').focus();
   });
 
   // ---- Segmented controls ----
@@ -238,10 +267,19 @@ export async function render(root, params, isStale) {
       statement: value('#f-statement'),
       example: value('#f-example'),
       insight: value('#f-insight'),
-      code: $('#f-code').value.replace(/\s+$/, ''),
-      language: $('#f-lang').value,
-      time: value('#f-time'),
-      space: value('#f-space'),
+      solutions: solutions
+        .map((s) => ({
+          ...s,
+          label: s.label.trim() || 'Solution',
+          code: s.code.replace(/\s+$/, ''),
+          time: s.time.trim(),
+          space: s.space.trim(),
+          explanation: s.explanation.trim(),
+        }))
+        .filter((s) => s.code || s.explanation || s.time || s.space),
+      code: '', // older single-solution fields, now kept in solutions
+      time: '',
+      space: '',
       gotcha: value('#f-gotcha'),
       updatedAt: Date.now(),
     });

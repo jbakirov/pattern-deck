@@ -1,7 +1,8 @@
 import { getAllCards, saveReview } from '../db.js';
-import { getSettings } from '../settings.js';
+import { getSettings, setSettings } from '../settings.js';
+import { getSolutions } from '../data.js';
 import { GRADES, applyGrade, nextInterval, formatInterval, isDue } from '../srs.js';
-import { esc, icon, diffClass, highlight, haptic, toast, shuffle } from '../util.js';
+import { esc, icon, diffClass, renderCode, langName, haptic, toast, shuffle } from '../util.js';
 
 export async function render(root, params, isStale) {
   const cards = await getAllCards();
@@ -28,6 +29,7 @@ export async function render(root, params, isStale) {
   let flipped = false;
   let hint = false;
   let busy = false;
+  let solIndex = null; // which solution tab is open; null = the last (most optimized)
   const tally = [0, 0, 0, 0];
 
   const onKey = (e) => {
@@ -83,7 +85,6 @@ export async function render(root, params, isStale) {
   }
 
   function back(c) {
-    const showCode = settings.showCode && c.code;
     return `
       <div class="fc-top">
         <span class="fc-mini">${c.number ? `#${c.number} · ` : ''}${esc(c.title)}</span>
@@ -94,16 +95,42 @@ export async function render(root, params, isStale) {
         <div class="label">Key insight</div>
         <p class="insight">${c.insight ? esc(c.insight) : '<span class="muted">No insight written yet. Add one with Edit card.</span>'}</p>
       </section>
-      ${showCode ? `<pre class="code"><code>${highlight(c.code)}</code></pre>` : ''}
-      ${c.time || c.space ? `
-        <div class="grid2">
-          <div class="stat"><span>Time</span><span class="mono">${esc(c.time || '—')}</span></div>
-          <div class="stat"><span>Space</span><span class="mono">${esc(c.space || '—')}</span></div>
-        </div>` : ''}
+      ${solutionsHTML(c)}
       ${c.gotcha ? `<div class="gotcha">${icon('warn', 16)}<span><b>My gotcha:</b> ${esc(c.gotcha)}</span></div>` : ''}
       <div class="fc-links">
         ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">Open problem</a> · ` : ''}<a href="#/edit/${encodeURIComponent(c.id)}">Edit card</a>
       </div>`;
+  }
+
+  function solutionsHTML(c) {
+    const sols = getSolutions(c);
+    if (!sols.length) return '';
+    const i = Math.min(solIndex ?? sols.length - 1, sols.length - 1);
+    return `
+      <section class="solutions">
+        ${sols.length > 1
+          ? `<div class="segmented sol-tabs" role="tablist" aria-label="Solutions">${sols.map((s, k) =>
+            `<button type="button" role="tab" data-sol="${k}" aria-selected="${k === i}" aria-pressed="${k === i}">${esc(s.label)}</button>`).join('')}</div>`
+          : `<div class="label">${esc(sols[0].label === 'Solution' ? 'Solution' : sols[0].label)}</div>`}
+        <div class="sol-body" role="tabpanel">${solutionBody(sols[i])}</div>
+      </section>`;
+  }
+
+  function solutionBody(s) {
+    const source = s.source && s.source !== 'mine' ? ` · ${esc(s.source)}` : '';
+    return `
+      ${s.time || s.space ? `
+        <div class="grid2">
+          <div class="stat"><span>Time</span><span class="mono">${esc(s.time || '—')}</span></div>
+          <div class="stat"><span>Space</span><span class="mono">${esc(s.space || '—')}</span></div>
+        </div>` : ''}
+      ${s.explanation ? `<p class="sol-why">${esc(s.explanation)}</p>` : ''}
+      ${settings.showCode && s.code ? `
+        <div class="code-head">
+          <span class="muted small">${esc(langName(s.language))}${source}</span>
+          <button type="button" class="link-btn small" data-act="wrap" aria-pressed="${settings.wrapCode}">${settings.wrapCode ? 'Wrap: on' : 'Wrap: off'}</button>
+        </div>
+        ${renderCode(s.code, { wrap: settings.wrapCode })}` : ''}`;
   }
 
   function frontBar() {
@@ -144,6 +171,25 @@ export async function render(root, params, isStale) {
     root.querySelector('[data-act="flip"]')?.addEventListener('click', flip);
     root.querySelector('[data-act="unflip"]')?.addEventListener('click', () => { flipped = false; draw(true); });
     root.querySelectorAll('[data-grade]').forEach((b) => b.addEventListener('click', () => grade(Number(b.dataset.grade))));
+    root.querySelector('.solutions')?.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-sol]');
+      const wrap = e.target.closest('[data-act="wrap"]');
+      if (!tab && !wrap) return;
+      const sols = getSolutions(queue[0]);
+      if (tab) {
+        solIndex = Number(tab.dataset.sol);
+        root.querySelectorAll('[data-sol]').forEach((b) => {
+          const on = b === tab;
+          b.setAttribute('aria-selected', String(on));
+          b.setAttribute('aria-pressed', String(on));
+        });
+      } else {
+        settings.wrapCode = !settings.wrapCode;
+        setSettings({ wrapCode: settings.wrapCode });
+      }
+      const i = Math.min(solIndex ?? sols.length - 1, sols.length - 1);
+      root.querySelector('.sol-body').innerHTML = solutionBody(sols[i]);
+    });
     attachGestures(root.querySelector('.flashcard'));
   }
 
@@ -178,6 +224,7 @@ export async function render(root, params, isStale) {
     }
     flipped = false;
     hint = false;
+    solIndex = null;
     busy = false;
     draw(true);
   }
@@ -194,7 +241,7 @@ export async function render(root, params, isStale) {
     };
     el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target.closest('a, button, pre, input, textarea')) return;
+      if (e.target.closest('a, button, .code, input, textarea')) return;
       tracking = true;
       sx = e.clientX; sy = e.clientY; dx = 0; dy = 0;
       el.classList.add('dragging');

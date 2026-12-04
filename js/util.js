@@ -83,34 +83,101 @@ export function shuffle(list) {
   return a;
 }
 
-// ---- Tiny syntax highlighter (comments, strings, numbers, keywords) ----
+// ---- Languages ----
+
+export const LANGUAGES = [
+  ['java', 'Java'], ['python', 'Python'], ['cpp', 'C++'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'],
+  ['csharp', 'C#'], ['go', 'Go'], ['kotlin', 'Kotlin'], ['swift', 'Swift'], ['rust', 'Rust'],
+];
+
+export function langName(id) {
+  return LANGUAGES.find(([v]) => v === id)?.[1] || id || '';
+}
+
+/** "Python3" → "python", "C++" → "cpp", "Java" → "java" */
+export function normalizeLang(name) {
+  const n = String(name || '').trim().toLowerCase();
+  if (!n) return 'java';
+  if (n === 'c++') return 'cpp';
+  if (n === 'c#') return 'csharp';
+  if (n === 'golang') return 'go';
+  const base = n.replace(/\d+$/, '');
+  return LANGUAGES.some(([v]) => v === base) ? base : n;
+}
+
+// ---- Syntax highlighting (comments, strings, annotations, numbers, keywords, types) ----
 
 const KEYWORDS = new Set((
-  'def return if elif else for while in not and or is None True False class import from as with ' +
-  'try except finally raise lambda yield pass break continue global nonlocal self ' +
-  'function const let var new this null undefined true false typeof instanceof of async await ' +
-  'public private protected static final void int long double float boolean char String bool ' +
-  'auto struct vector map set unordered_map unordered_set pair nullptr using namespace template ' +
-  'func package type interface range defer go chan fn mut impl pub use match Self loop ' +
-  'switch case default do throw throws extends implements override val fun when'
+  'abstract assert boolean break byte case catch char class const continue default do double else enum ' +
+  'extends final finally float for if implements import instanceof int interface long native new null ' +
+  'package private protected public return short static super switch synchronized this throw throws ' +
+  'transient try var void volatile while true false record yield ' +
+  'def elif in not and or is None True False from as with except raise lambda pass global nonlocal self ' +
+  'function let typeof of async await undefined ' +
+  'auto struct using namespace template nullptr func range defer go chan fn mut impl pub use match loop fun val when'
 ).split(' '));
 
-const TOKEN = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)/g;
+const TOKEN = /(\/\/.*|#.*|\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|(@[A-Za-z_]\w*)|(\b\d+(?:\.\d+)?[LlFfDd]?\b)|([A-Za-z_]\w*)/g;
+const TYPE = /^[A-Z][A-Za-z0-9_]*$/;
 
-export function highlight(code) {
+/** Highlights one line (no newlines). Returns { html, open } where open = an unclosed block comment. */
+function highlightLine(text) {
   let out = '';
   let last = 0;
+  let open = false;
   TOKEN.lastIndex = 0;
   let m;
-  while ((m = TOKEN.exec(code))) {
-    out += esc(code.slice(last, m.index));
-    const [text, comment, string, number, word] = m;
-    if (comment) out += `<span class="tok-com">${esc(text)}</span>`;
-    else if (string) out += `<span class="tok-str">${esc(text)}</span>`;
-    else if (number) out += `<span class="tok-num">${esc(text)}</span>`;
-    else if (word && KEYWORDS.has(word)) out += `<span class="tok-kw">${esc(text)}</span>`;
-    else out += esc(text);
-    last = m.index + text.length;
+  while ((m = TOKEN.exec(text))) {
+    const [t, com, str, ann, num, word] = m;
+    out += esc(text.slice(last, m.index));
+    let cls = '';
+    if (com) {
+      cls = 'tok-com';
+      if (t.startsWith('/*') && !(t.length >= 4 && t.endsWith('*/'))) open = true;
+    } else if (str) cls = 'tok-str';
+    else if (ann) cls = 'tok-ann';
+    else if (num) cls = 'tok-num';
+    else if (KEYWORDS.has(word)) cls = 'tok-kw';
+    else if (TYPE.test(word)) cls = 'tok-type';
+    out += cls ? `<span class="${cls}">${esc(t)}</span>` : esc(t);
+    last = m.index + t.length;
   }
-  return out + esc(code.slice(last));
+  return { html: out + esc(text.slice(last)), open };
+}
+
+/** Highlights each line, carrying block comments across lines. */
+function highlightLines(lines) {
+  let inBlock = false;
+  return lines.map((line) => {
+    let html = '';
+    let rest = line;
+    if (inBlock) {
+      const end = rest.indexOf('*/');
+      if (end === -1) return `<span class="tok-com">${esc(rest)}</span>`;
+      html = `<span class="tok-com">${esc(rest.slice(0, end + 2))}</span>`;
+      rest = rest.slice(end + 2);
+      inBlock = false;
+    }
+    const h = highlightLine(rest);
+    inBlock = h.open;
+    return html + h.html;
+  });
+}
+
+export function highlight(code) {
+  return highlightLines(String(code).split('\n')).join('\n');
+}
+
+/**
+ * Renders code for reading on a phone.
+ * wrap = true: long lines wrap, and continuation lines are indented past the line's own
+ * indentation so the structure stays visible. wrap = false: one line per line, scroll sideways.
+ */
+export function renderCode(code, { wrap = true } = {}) {
+  const raw = String(code || '').replace(/\t/g, '    ').replace(/\s+$/, '').split('\n');
+  if (!wrap) return `<pre class="code"><code>${highlight(raw.join('\n'))}</code></pre>`;
+  const indents = raw.map((l) => l.match(/^ */)[0].length);
+  const html = highlightLines(raw.map((l) => l.trimStart()));
+  return `<div class="code wrap">${html.map((h, i) =>
+    `<div class="cl" style="--i:${indents[i]}">${h || '​'}</div>`).join('')}</div>`;
 }

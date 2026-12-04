@@ -45,6 +45,10 @@ export async function render(root, params, isStale) {
             <span>Show code on answer</span>
             <input type="checkbox" role="switch" class="switch" id="show-code"${s.showCode ? ' checked' : ''}>
           </label>
+          <label class="group-row" for="wrap-code">
+            <span>Wrap long code lines</span>
+            <input type="checkbox" role="switch" class="switch" id="wrap-code"${s.wrapCode ? ' checked' : ''}>
+          </label>
         </div>
       </section>
 
@@ -89,6 +93,7 @@ export async function render(root, params, isStale) {
 
   $('#session-size').addEventListener('change', (e) => setSettings({ sessionSize: Number(e.target.value) }));
   $('#show-code').addEventListener('change', (e) => setSettings({ showCode: e.target.checked }));
+  $('#wrap-code').addEventListener('change', (e) => setSettings({ wrapCode: e.target.checked }));
 
   $('#export').addEventListener('click', async () => {
     const data = await exportData();

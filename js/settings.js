@@ -5,6 +5,7 @@ const DEFAULTS = {
   theme: 'system', // 'system' | 'light' | 'dark'
   sessionSize: 20, // max cards per review session
   showCode: true, // show the solution code on the answer side
+  wrapCode: true, // wrap long code lines instead of scrolling sideways
   lastBackup: null, // ms timestamp of the last export
 };
 

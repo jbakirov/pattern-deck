@@ -7,7 +7,8 @@
 //
 // Card fields (all optional except number, slug or id; see README.md):
 //   number, title, slug, difficulty, patterns (or tags / topicTags), statement, example,
-//   insight, code, language, time, space, gotcha, url, srs
+//   insight, gotcha, url, srs, and solutions: [{ label, language, code, time, space, explanation, source }]
+//   (a single legacy code/language/time/space is still accepted and shown as one solution)
 //
 // Merging rules: cards are matched by id ("p-<number>"). Non-empty incoming fields
 // overwrite, empty ones never wipe what you wrote, patterns are merged, and your review
@@ -15,7 +16,7 @@
 
 import { getAllCards, getAllReviews, bulkPut } from './db.js';
 import { importedSrs, isValidSrs } from './srs.js';
-import { DIFFICULTIES, titleFromSlug } from './util.js';
+import { DIFFICULTIES, titleFromSlug, normalizeLang } from './util.js';
 
 const TEXT_FIELDS = ['title', 'slug', 'statement', 'example', 'insight', 'code', 'language', 'time', 'space', 'gotcha', 'url'];
 
@@ -41,8 +42,9 @@ export function blankCard(id) {
     statement: '',
     example: '',
     insight: '',
+    solutions: [],
     code: '',
-    language: 'python',
+    language: 'java',
     time: '',
     space: '',
     gotcha: '',
@@ -51,6 +53,35 @@ export function blankCard(id) {
     updatedAt: Date.now(),
     srs: null,
   };
+}
+
+export const SOLUTION_LABELS = ['Brute force', 'Better', 'Optimized', 'Alternative'];
+
+export function blankSolution(label = 'Optimized') {
+  return { label, language: 'java', code: '', time: '', space: '', explanation: '', source: 'mine' };
+}
+
+const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+
+export function normalizeSolution(raw) {
+  return {
+    label: str(raw?.label || raw?.name).trim() || 'Solution',
+    language: normalizeLang(raw?.language || raw?.lang),
+    code: str(raw?.code).replace(/\s+$/, ''),
+    time: str(raw?.time).trim(),
+    space: str(raw?.space).trim(),
+    explanation: str(raw?.explanation ?? raw?.why).trim(),
+    source: str(raw?.source).trim() || 'mine',
+  };
+}
+
+/** A card's solutions, including the single code field older cards used. */
+export function getSolutions(card) {
+  if (Array.isArray(card.solutions) && card.solutions.length) return card.solutions;
+  if (card.code || card.time || card.space) {
+    return [normalizeSolution({ label: 'Solution', language: card.language, code: card.code, time: card.time, space: card.space })];
+  }
+  return [];
 }
 
 export function cardIdFor({ number, slug }) {
@@ -91,6 +122,11 @@ function mergeCard(prev, raw, id) {
   const difficulty = parseDifficulty(raw.difficulty);
   if (difficulty) card.difficulty = difficulty;
   card.patterns = [...new Set([...(card.patterns || []), ...parsePatterns(raw)])];
+  if (Array.isArray(raw.solutions)) {
+    const sols = raw.solutions.map(normalizeSolution).filter((s) => s.code || s.explanation || s.time);
+    if (sols.length) card.solutions = sols;
+  }
+  if (!Array.isArray(card.solutions)) card.solutions = [];
   if (!card.title) card.title = titleFromSlug(card.slug) || (card.number ? `Problem ${card.number}` : 'Untitled');
   if (isValidSrs(raw.srs)) card.srs = { reps: 0, lapses: 0, last: null, ...raw.srs };
   else if (!isValidSrs(card.srs)) card.srs = importedSrs();

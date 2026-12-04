@@ -23,8 +23,9 @@
   --bad-soft: #FDE8E7;  --bad-fg: #B4231B;
   --info-soft: #E5EFFD; --info-fg: #1558C0;
   --kw: #7A3EC8;
-  --num: #B36B00;
-  --str: #0F8A5F;
+  --num: #8A5300;
+  --str: #0B6E4B;
+  --type: #0E6E86;
   --seg: #FFFFFF;
   --invert-bg: #16181D;
   --invert-ink: #FFFFFF;
@@ -65,6 +66,7 @@
   --kw: #B9A4FF;
   --num: #F2B84B;
   --str: #5FD4A8;
+  --type: #6CCFE0;
   --seg: #3A3D45;
   --invert-bg: #F2F3F5;
   --invert-ink: #0E0F12;
@@ -306,7 +308,7 @@ button.chip[aria-pressed="true"] { background: var(--accent); border-color: var(
 .insight { font-size: 16px; line-height: 1.45; white-space: pre-line; }
 pre.code {
   margin: 0; padding: 12px 14px;
-  font: 12.5px/1.65 var(--mono); color: var(--text-2);
+  font: 13px/1.6 var(--mono); color: var(--text-2);
   background: var(--surface-2); border-radius: 14px;
   overflow-x: auto; -webkit-overflow-scrolling: touch;
   user-select: text; -webkit-user-select: text;
@@ -315,6 +317,32 @@ pre.code {
 .tok-num { color: var(--num); }
 .tok-str { color: var(--str); }
 .tok-com { color: var(--muted); font-style: italic; }
+.tok-type { color: var(--type); }
+.tok-ann { color: var(--muted); }
+
+/* Wrapped code: long lines wrap, and continuation lines sit 4 columns past the line's own
+   indentation so nesting stays readable on a narrow screen. */
+.code.wrap {
+  padding: 12px 14px;
+  font: 13px/1.6 var(--mono); color: var(--text-2);
+  background: var(--surface-2); border-radius: 14px;
+  user-select: text; -webkit-user-select: text;
+}
+.code.wrap .cl {
+  padding-left: calc((var(--i) + 4) * 1ch);
+  text-indent: -4ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.solutions { display: flex; flex-direction: column; gap: 12px; }
+.sol-tabs { grid-auto-columns: max-content; overflow-x: auto; scrollbar-width: none; }
+.sol-tabs::-webkit-scrollbar { display: none; }
+.sol-tabs button { padding: 0 14px; white-space: nowrap; }
+.sol-body { display: flex; flex-direction: column; gap: 10px; }
+.sol-why { font-size: 15px; line-height: 1.45; color: var(--text-2); }
+.code-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: -6px; }
+.link-btn.small { font-size: 14px; min-height: 36px; }
 
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .stat { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -405,6 +433,18 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .segmented button[aria-pressed="true"] { background: var(--seg); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
 
 .add-pattern { display: flex; gap: 8px; }
+
+.sol-edit {
+  margin: 0; padding: 12px; min-width: 0;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.sol-edit-head { display: flex; gap: 8px; align-items: center; }
+.sol-edit-head input { flex: 1; min-width: 0; font-weight: 600; }
+.sol-edit-head select { width: auto; flex-shrink: 0; }
+.sol-edit-head .icon-btn { box-shadow: none; background: var(--surface-2); }
+.sol-edit .code-input { background: var(--surface-2); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .add-pattern input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 12px; }
 
 /* ---------- Library ---------- */
