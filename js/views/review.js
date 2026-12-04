@@ -1,0 +1,225 @@
+import { getAllCards, saveReview } from '../db.js';
+import { getSettings } from '../settings.js';
+import { GRADES, applyGrade, nextInterval, formatInterval, isDue } from '../srs.js';
+import { esc, icon, diffClass, highlight, haptic, toast, shuffle } from '../util.js';
+
+export async function render(root, params, isStale) {
+  const cards = await getAllCards();
+  if (isStale()) return;
+
+  const settings = getSettings();
+  const now = Date.now();
+  const pattern = params.pattern;
+  const inPattern = (c) => !pattern
+    || (pattern === 'Unsorted' ? c.patterns.length === 0 : c.patterns.includes(pattern));
+
+  const pool = cards.filter(inPattern);
+  let queue = pool.filter((c) => isDue(c, now)).sort((a, b) => a.srs.due - b.srs.due);
+  let practice = false;
+  if (!queue.length && pattern) {
+    // Nothing due in this pattern: practise all of it in random order.
+    queue = shuffle(pool);
+    practice = true;
+  }
+  queue = queue.slice(0, settings.sessionSize);
+
+  let total = queue.length;
+  let done = 0;
+  let flipped = false;
+  let hint = false;
+  let busy = false;
+  const tally = [0, 0, 0, 0];
+
+  const onKey = (e) => {
+    if (e.target.closest?.('input, textarea, select')) return;
+    if (e.key === 'Escape') { location.hash = '#/'; return; }
+    if (!queue.length) return;
+    if (!flipped && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); flip(); }
+    else if (!flipped && e.key.toLowerCase() === 'h') { hint = true; draw(); }
+    else if (flipped && /^[1-4]$/.test(e.key)) grade(Number(e.key) - 1);
+  };
+  document.addEventListener('keydown', onKey);
+  draw();
+  return () => document.removeEventListener('keydown', onKey);
+
+  function draw(animate = false) {
+    if (!queue.length) return drawDone();
+    const c = queue[0];
+    const pct = Math.round((done / total) * 100);
+    root.innerHTML = `
+      <div class="review">
+        <div class="review-head">
+          <a class="icon-btn" href="#/" aria-label="Close review">${icon('close', 18)}</a>
+          <div class="bar" role="progressbar" aria-label="Session progress" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
+          <span class="mono muted small">${Math.min(done + 1, total)}/${total}</span>
+        </div>
+        ${practice ? `<div class="practice-note">Practice · ${esc(pattern)} · nothing due, grading still updates the schedule</div>` : ''}
+        <article class="flashcard${flipped ? ' is-back' : ''}${animate ? ' flip-in' : ''}" aria-live="polite">
+          ${flipped ? back(c) : front(c)}
+        </article>
+        <div class="review-foot">${flipped ? gradeBar(c) : frontBar()}</div>
+      </div>`;
+    bind();
+  }
+
+  function front(c) {
+    return `
+      <div class="fc-top">
+        <span class="mono muted small">${c.number ? `Problem #${c.number}` : 'Problem'}</span>
+        <span class="tag ${diffClass(c.difficulty)}">${esc(c.difficulty)}</span>
+      </div>
+      <h1 class="fc-title">${esc(c.title)}</h1>
+      ${c.statement ? `<p class="fc-statement">${esc(c.statement)}</p>` : ''}
+      ${c.example ? `<div class="code-chip mono">${esc(c.example)}</div>` : ''}
+      ${hint ? `<div class="hint-box">${icon('bulb', 18)}<span>Pattern: <b>${esc(c.patterns.join(', ') || 'not set')}</b></span></div>` : ''}
+      <div class="recall">
+        <div class="label">Recall before you flip</div>
+        <ul>
+          <li>Which pattern?</li>
+          <li>What’s the key insight?</li>
+          <li>Time &amp; space complexity?</li>
+        </ul>
+      </div>`;
+  }
+
+  function back(c) {
+    const showCode = settings.showCode && c.code;
+    return `
+      <div class="fc-top">
+        <span class="fc-mini">${c.number ? `#${c.number} · ` : ''}${esc(c.title)}</span>
+        <button type="button" class="link-btn" data-act="unflip">Flip back</button>
+      </div>
+      ${c.patterns.length ? `<div class="chips">${c.patterns.map((p, i) => `<span class="chip${i === 0 ? ' chip-accent' : ''}">${esc(p)}</span>`).join('')}</div>` : ''}
+      <section class="stack-6">
+        <div class="label">Key insight</div>
+        <p class="insight">${c.insight ? esc(c.insight) : '<span class="muted">No insight written yet. Add one with Edit card.</span>'}</p>
+      </section>
+      ${showCode ? `<pre class="code"><code>${highlight(c.code)}</code></pre>` : ''}
+      ${c.time || c.space ? `
+        <div class="grid2">
+          <div class="stat"><span>Time</span><span class="mono">${esc(c.time || '—')}</span></div>
+          <div class="stat"><span>Space</span><span class="mono">${esc(c.space || '—')}</span></div>
+        </div>` : ''}
+      ${c.gotcha ? `<div class="gotcha">${icon('warn', 16)}<span><b>My gotcha:</b> ${esc(c.gotcha)}</span></div>` : ''}
+      <div class="fc-links">
+        ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">Open problem</a> · ` : ''}<a href="#/edit/${encodeURIComponent(c.id)}">Edit card</a>
+      </div>`;
+  }
+
+  function frontBar() {
+    return `
+      <div class="row">
+        <button type="button" class="btn secondary" data-act="hint"${hint ? ' disabled' : ''}>${icon('bulb', 18)}Hint</button>
+        <button type="button" class="btn primary grow" data-act="flip">Show answer</button>
+      </div>
+      <p class="muted small center">Tap the card or swipe up to flip</p>`;
+  }
+
+  function gradeBar(c) {
+    return `
+      <p class="muted small center">How well did you recall it? <span class="swipe-tip">Swipe ← Again · Good →</span></p>
+      <div class="grades">
+        ${GRADES.map((g) => `
+          <button type="button" class="grade grade-${g.key}" data-grade="${g.id}">
+            <span>${g.label}</span><small>${formatInterval(nextInterval(c.srs, g.id))}</small>
+          </button>`).join('')}
+      </div>`;
+  }
+
+  function drawDone() {
+    root.innerHTML = `
+      <div class="screen done">
+        <div class="done-icon">${icon('check', 36)}</div>
+        <h1>${total ? 'Session complete' : 'Nothing due'}</h1>
+        <p class="muted">${total
+          ? `You reviewed ${done} card${done === 1 ? '' : 's'}.`
+          : 'No cards are due right now. Come back later, or practise a pattern from Today.'}</p>
+        ${total ? `<div class="tally">${GRADES.map((g) => `<div class="tally-item grade-${g.key}"><b>${tally[g.id]}</b><span>${g.label}</span></div>`).join('')}</div>` : ''}
+        <a class="btn primary block" href="#/">Back to Today</a>
+      </div>`;
+  }
+
+  function bind() {
+    root.querySelector('[data-act="hint"]')?.addEventListener('click', () => { hint = true; draw(); });
+    root.querySelector('[data-act="flip"]')?.addEventListener('click', flip);
+    root.querySelector('[data-act="unflip"]')?.addEventListener('click', () => { flipped = false; draw(true); });
+    root.querySelectorAll('[data-grade]').forEach((b) => b.addEventListener('click', () => grade(Number(b.dataset.grade))));
+    attachGestures(root.querySelector('.flashcard'));
+  }
+
+  function flip() {
+    flipped = true;
+    haptic();
+    draw(true);
+  }
+
+  async function grade(g) {
+    if (busy || !queue.length) return;
+    busy = true;
+    haptic();
+    const card = queue[0];
+    const at = Date.now();
+    const updated = { ...card, srs: applyGrade(card.srs, g, at) };
+    try {
+      await saveReview(updated, { cardId: card.id, grade: g, at, interval: updated.srs.interval });
+    } catch (e) {
+      busy = false;
+      toast(`Could not save: ${e.message}`);
+      return;
+    }
+    if (isStale()) return;
+    tally[g]++;
+    done++;
+    queue.shift();
+    if (g === 0) {
+      // Show it again at the end of this session.
+      queue.push(updated);
+      total++;
+    }
+    flipped = false;
+    hint = false;
+    busy = false;
+    draw(true);
+  }
+
+  // Front: tap or swipe up to flip. Back: swipe right = Good, left = Again.
+  function attachGestures(el) {
+    if (!el) return;
+    let sx = 0, sy = 0, dx = 0, dy = 0, tracking = false;
+    const reset = () => {
+      tracking = false;
+      el.classList.remove('dragging');
+      el.style.transform = '';
+      delete el.dataset.swipe;
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest('a, button, pre, input, textarea')) return;
+      tracking = true;
+      sx = e.clientX; sy = e.clientY; dx = 0; dy = 0;
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!tracking) return;
+      dx = e.clientX - sx;
+      dy = e.clientY - sy;
+      if (!flipped) {
+        el.style.transform = `translateY(${Math.min(0, dy) * 0.4}px)`;
+      } else {
+        el.style.transform = `translateX(${dx * 0.6}px) rotate(${dx * 0.02}deg)`;
+        el.dataset.swipe = dx > 60 ? 'good' : dx < -60 ? 'again' : '';
+      }
+    });
+    el.addEventListener('pointerup', () => {
+      if (!tracking) return;
+      const wasTap = Math.abs(dx) < 8 && Math.abs(dy) < 8;
+      const x = dx, y = dy;
+      reset();
+      if (!flipped) {
+        if (y < -60 || wasTap) flip();
+      } else if (x > 90) grade(2);
+      else if (x < -90) grade(0);
+    });
+    el.addEventListener('pointercancel', reset);
+  }
+}
