@@ -25,6 +25,7 @@ export async function render(root, params, isStale) {
         ${streak ? `<div class="pill">${icon('flame', 16)}${streak}-day streak</div>` : ''}
       </header>
       ${cards.length === 0 ? emptyState() : hero(cards, due, session, doneToday, now)}
+      ${cards.length ? difficultySection(cards, now) : ''}
       ${cards.length ? decksSection(cards, now) : ''}
       ${weakSpotNote(cards, reviews, now)}
     </div>`;
@@ -67,9 +68,9 @@ function hero(cards, due, session, doneToday, now) {
           <div class="big">${due.length}</div>
         </div>
         <div class="diff-counts">
-          <span><b class="t-easy">${counts.Easy}</b> easy</span>
-          <span><b class="t-medium">${counts.Medium}</b> med</span>
-          <span><b class="t-hard">${counts.Hard}</b> hard</span>
+          <a href="#/review?difficulty=Easy"><b class="t-easy">${counts.Easy}</b> easy</a>
+          <a href="#/review?difficulty=Medium"><b class="t-medium">${counts.Medium}</b> med</a>
+          <a href="#/review?difficulty=Hard"><b class="t-hard">${counts.Hard}</b> hard</a>
         </div>
       </div>
       <div class="bar" role="progressbar" aria-label="Reviewed today" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
@@ -94,8 +95,36 @@ function deckStats(cards, now) {
     .sort((a, b) => b.due - a.due || b.count - a.count || a.name.localeCompare(b.name));
 }
 
+const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
+
+function difficultySection(cards, now) {
+  const tiles = DIFFICULTIES.map((name) => {
+    const group = cards.filter((c) => c.difficulty === name);
+    const due = group.filter((c) => isDue(c, now)).length;
+    const mastery = group.length
+      ? Math.round((group.reduce((a, c) => a + Math.min(1, (c.srs.interval || 0) / MASTERED_DAYS), 0) / group.length) * 100)
+      : 0;
+    return { name, count: group.length, due, mastery };
+  }).filter((d) => d.count);
+  if (!tiles.length) return '';
+  return `
+    <section class="stack-10">
+      <div class="section-head"><h2>Review by difficulty</h2></div>
+      <div class="decks decks-3">
+        ${tiles.map((d) => `
+          <a class="deck deck-${d.name.toLowerCase()}" href="#/review?difficulty=${d.name}">
+            <span class="deck-name">${d.name}</span>
+            <span class="deck-meta deck-meta-stack"><span>${d.count} card${d.count === 1 ? '' : 's'}</span><span>${d.due ? `${d.due} due` : 'practice'}</span></span>
+            <span class="bar thin" aria-label="Mastery ${d.mastery}%"><span style="width:${d.mastery}%"></span></span>
+          </a>`).join('')}
+      </div>
+    </section>`;
+}
+
 function decksSection(cards, now) {
-  const decks = deckStats(cards, now).slice(0, 6);
+  const all = deckStats(cards, now);
+  const decks = all.slice(0, 6);
+  const rest = [...all].sort((a, b) => a.name.localeCompare(b.name));
   return `
     <section class="stack-10">
       <div class="section-head">
@@ -110,6 +139,17 @@ function decksSection(cards, now) {
             <span class="bar thin" aria-label="Mastery ${d.mastery}%"><span style="width:${d.mastery}%"></span></span>
           </a>`).join('')}
       </div>
+      ${all.length > decks.length ? `
+      <details class="all-patterns">
+        <summary>All ${all.length} patterns</summary>
+        <div class="pattern-list">
+          ${rest.map((d) => `
+            <a class="pattern-row" href="#/review?pattern=${encodeURIComponent(d.name)}">
+              <span class="pattern-row-name">${esc(d.name)}</span>
+              <span class="pattern-row-meta">${d.count} card${d.count === 1 ? '' : 's'}${d.due ? ` · <b>${d.due} due</b>` : ''}</span>
+            </a>`).join('')}
+        </div>
+      </details>` : ''}
     </section>`;
 }
 

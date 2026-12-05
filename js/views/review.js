@@ -11,14 +11,17 @@ export async function render(root, params, isStale) {
   const settings = getSettings();
   const now = Date.now();
   const pattern = params.pattern;
+  const difficulty = params.difficulty;
   const inPattern = (c) => !pattern
     || (pattern === 'Unsorted' ? c.patterns.length === 0 : c.patterns.includes(pattern));
+  const inDifficulty = (c) => !difficulty || c.difficulty === difficulty;
+  const filterLabel = [pattern, difficulty].filter(Boolean).join(' · ');
 
-  const pool = cards.filter(inPattern);
+  const pool = cards.filter((c) => inPattern(c) && inDifficulty(c));
   let queue = pool.filter((c) => isDue(c, now)).sort((a, b) => a.srs.due - b.srs.due);
   let practice = false;
-  if (!queue.length && pattern) {
-    // Nothing due in this pattern: practise all of it in random order.
+  if (!queue.length && filterLabel) {
+    // Nothing due in this group: practise all of it in random order.
     queue = shuffle(pool);
     practice = true;
   }
@@ -55,7 +58,7 @@ export async function render(root, params, isStale) {
           <div class="bar" role="progressbar" aria-label="Session progress" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
           <span class="mono muted small">${Math.min(done + 1, total)}/${total}</span>
         </div>
-        ${practice ? `<div class="practice-note">Practice · ${esc(pattern)} · nothing due, grading still updates the schedule</div>` : ''}
+        ${practice ? `<div class="practice-note">Practice · ${esc(filterLabel)} · nothing due, grading still updates the schedule</div>` : ''}
         <article class="flashcard${flipped ? ' is-back' : ''}${animate ? ' flip-in' : ''}" aria-live="polite">
           ${flipped ? back(c) : front(c)}
         </article>
@@ -160,7 +163,7 @@ export async function render(root, params, isStale) {
         <h1>${total ? 'Session complete' : 'Nothing due'}</h1>
         <p class="muted">${total
           ? `You reviewed ${done} card${done === 1 ? '' : 's'}.`
-          : 'No cards are due right now. Come back later, or practise a pattern from Today.'}</p>
+          : 'No cards are due right now. Come back later, or practise a pattern or difficulty from Today.'}</p>
         ${total ? `<div class="tally">${GRADES.map((g) => `<div class="tally-item grade-${g.key}"><b>${tally[g.id]}</b><span>${g.label}</span></div>`).join('')}</div>` : ''}
         <a class="btn primary block" href="#/">Back to Today</a>
       </div>`;
