@@ -18,6 +18,7 @@ export async function render(root, params, isStale) {
   const filterLabel = [pattern, difficulty].filter(Boolean).join(' · ');
 
   const pool = cards.filter((c) => inPattern(c) && inDifficulty(c));
+  const diffChips = pattern ? difficultyChips(cards.filter(inPattern), pattern, difficulty, now) : '';
   let queue = pool.filter((c) => isDue(c, now)).sort((a, b) => a.srs.due - b.srs.due);
   let practice = false;
   if (!queue.length && filterLabel) {
@@ -58,6 +59,7 @@ export async function render(root, params, isStale) {
           <div class="bar" role="progressbar" aria-label="Session progress" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
           <span class="mono muted small">${Math.min(done + 1, total)}/${total}</span>
         </div>
+        ${diffChips}
         ${practice ? `<div class="practice-note">Practice · ${esc(filterLabel)} · nothing due, grading still updates the schedule</div>` : ''}
         <article class="flashcard${flipped ? ' is-back' : ''}${animate ? ' flip-in' : ''}" aria-live="polite">
           ${flipped ? back(c) : front(c)}
@@ -272,4 +274,23 @@ export async function render(root, params, isStale) {
     });
     el.addEventListener('pointercancel', reset);
   }
+}
+
+// Easy / Medium / Hard filter inside a pattern; the number is what's due (or the card count when nothing is due)
+function difficultyChips(patternCards, pattern, active, now) {
+  const anyDue = patternCards.some((c) => isDue(c, now));
+  const count = (list) => (anyDue ? list.filter((c) => isDue(c, now)).length : list.length);
+  const href = (d) => `#/review?pattern=${encodeURIComponent(pattern)}${d ? `&difficulty=${d}` : ''}`;
+  const chips = [{ label: 'All', d: '', n: count(patternCards) }];
+  for (const d of ['Easy', 'Medium', 'Hard']) {
+    const group = patternCards.filter((c) => c.difficulty === d);
+    if (group.length) chips.push({ label: d, d, n: count(group) });
+  }
+  if (chips.length <= 2) return '';   // only one difficulty in this pattern: nothing to choose
+  return `
+    <nav class="diff-chips" aria-label="Difficulty">
+      ${chips.map((c) => `
+        <a class="diff-chip${c.d ? ` diff-chip-${c.d.toLowerCase()}` : ''}" href="${href(c.d)}"
+           ${(active || '') === c.d ? 'aria-current="true"' : ''}>${c.label} <span>${c.n}</span></a>`).join('')}
+    </nav>`;
 }

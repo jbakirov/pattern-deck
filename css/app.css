@@ -269,6 +269,19 @@ body.fullscreen .tabbar { display: none; }
 }
 .review-head { display: flex; align-items: center; gap: 12px; }
 .review-head .bar { flex: 1; }
+.diff-chips { display: flex; gap: 6px; }
+.diff-chip {
+  flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 0 8px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+  font: 600 13px var(--font); text-decoration: none;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border);
+}
+.diff-chip span { font-weight: 500; color: var(--muted); }
+.diff-chip-easy { color: var(--easy); }
+.diff-chip-medium { color: var(--medium); }
+.diff-chip-hard { color: var(--hard); }
+.diff-chip[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.diff-chip[aria-current] span { color: var(--accent-ink); opacity: 0.85; }
 .practice-note {
   font-size: 13px; color: var(--text-2); background: var(--info-soft);
   border-radius: 12px; padding: 8px 12px; text-align: center;
