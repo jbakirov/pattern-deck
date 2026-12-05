@@ -86,7 +86,8 @@ export async function render(root, params, isStale) {
       </div>
       <h1 class="fc-title">${esc(c.title)}</h1>
       ${c.statement ? `<p class="fc-statement">${esc(c.statement)}</p>` : ''}
-      ${c.example ? `<div class="code-chip mono">${esc(c.example)}</div>` : ''}
+      ${(c.figures || []).map((src) => `<img class="fc-img" src="${esc(src)}" alt="Illustration for ${esc(c.title)}" loading="lazy">`).join('')}
+      ${c.examples?.length ? examplesBlock(c) : c.example ? `<div class="code-chip mono">${esc(c.example)}</div>` : ''}
       ${c.signature ? `<section class="stack-6 fc-signature"><div class="label">Signature</div>${renderCode(c.signature, { wrap: settings.wrapCode })}</section>` : ''}
       ${c.constraints ? `<section class="stack-6"><div class="label">Constraints</div><ul class="constraints">${c.constraints.split('\n').filter((l) => l.trim()).map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : ''}
       ${hint ? `<div class="hint-box">${icon('bulb', 18)}<span>Pattern: <b>${esc(c.patterns.join(', ') || 'not set')}</b></span></div>` : ''}
@@ -325,4 +326,26 @@ function difficultyChips(patternCards, pattern, active, now) {
         <a class="diff-chip${c.d ? ` diff-chip-${c.d.toLowerCase()}` : ''}" href="${href(c.d)}"
            ${(active || '') === c.d ? 'aria-current="true"' : ''}>${c.label} <span>${c.n}</span></a>`).join('')}
     </nav>`;
+}
+
+function examplesBlock(c) {
+  return `
+    <section class="stack-10">
+      ${c.examples.map((e, i) => `
+        <div class="example">
+          <div class="label">Example ${i + 1}</div>
+          ${e.image ? `<img class="fc-img" src="${esc(e.image)}" alt="Example ${i + 1} for ${esc(c.title)}" loading="lazy"${e.imageWidth ? ` style="width:${Math.min(100, Math.round((e.imageWidth / 640) * 100))}%"` : ''}>` : ''}
+          <div class="code-chip mono">${e.input ? `<span class="io-label">Input</span> ${esc(e.input)}` : ''}${e.input && e.output ? '\n' : ''}${e.output ? `<span class="io-label">Output</span> ${esc(e.output)}` : ''}</div>
+          ${e.explanation ? (looksLikeCode(e.explanation)
+            ? `<div class="code-chip mono example-code">${esc(e.explanation)}</div>`
+            : `<p class="example-expl">${esc(e.explanation)}</p>`) : ''}
+        </div>`).join('')}
+    </section>`;
+}
+
+// Design problems explain their example as a list of calls: show those as code.
+function looksLikeCode(text) {
+  const lines = text.split('\n').filter((l) => l.trim());
+  const code = lines.filter((l) => /;\s*(\/\/.*)?$/.test(l) || /^\s*\/\//.test(l)).length;
+  return lines.length > 1 && code / lines.length >= 0.6;
 }

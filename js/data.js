@@ -8,6 +8,7 @@
 // Card fields (all optional except number, slug or id; see README.md):
 //   number, title, slug, difficulty, patterns (or tags / topicTags), statement, example,
 //   signature (empty Java method stub), constraints (one per line),
+//   examples: [{ input, output, explanation, image }], figures: [image] (images as data:image URIs),
 //   insight, gotcha, url, srs, and solutions: [{ label, language, code, time, space, explanation, source }]
 //   (a single legacy code/language/time/space is still accepted and shown as one solution)
 //
@@ -44,6 +45,8 @@ export function blankCard(id) {
     example: '',
     signature: '',
     constraints: '',
+    examples: [],
+    figures: [],
     insight: '',
     solutions: [],
     code: '',
@@ -65,6 +68,22 @@ export function blankSolution(label = 'Optimized') {
 }
 
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+
+// Only inline pictures (data: URIs) are kept, so a card never loads anything from elsewhere.
+const IMAGE_URI = /^data:image\/(webp|png|jpeg|gif);base64,[A-Za-z0-9+/=]+$/;
+const cleanImage = (v) => (typeof v === 'string' && IMAGE_URI.test(v) ? v : '');
+
+export function normalizeExample(raw) {
+  if (typeof raw === 'string') raw = { input: raw };
+  const ex = {
+    input: str(raw?.input).trim(),
+    output: str(raw?.output).trim(),
+    explanation: str(raw?.explanation).trim(),
+    image: cleanImage(raw?.image),
+    imageWidth: Math.max(0, Math.min(2000, Number(raw?.imageWidth) || 0)),
+  };
+  return ex.input || ex.output || ex.image ? ex : null;
+}
 
 export function normalizeSolution(raw) {
   return {
@@ -130,6 +149,16 @@ function mergeCard(prev, raw, id) {
     if (sols.length) card.solutions = sols;
   }
   if (!Array.isArray(card.solutions)) card.solutions = [];
+  if (Array.isArray(raw.examples)) {
+    const examples = raw.examples.map(normalizeExample).filter(Boolean);
+    if (examples.length) card.examples = examples;
+  }
+  if (Array.isArray(raw.figures)) {
+    const figures = raw.figures.map(cleanImage).filter(Boolean);
+    if (figures.length) card.figures = figures;
+  }
+  if (!Array.isArray(card.examples)) card.examples = [];
+  if (!Array.isArray(card.figures)) card.figures = [];
   if (!card.title) card.title = titleFromSlug(card.slug) || (card.number ? `Problem ${card.number}` : 'Untitled');
   if (isValidSrs(raw.srs)) card.srs = { reps: 0, lapses: 0, last: null, ...raw.srs };
   else if (!isValidSrs(card.srs)) card.srs = importedSrs();
