@@ -1,6 +1,7 @@
 // Service worker: caches the app shell so the app opens and works offline.
-// Bump VERSION whenever you change files that should be re-downloaded.
-const VERSION = 'pattern-deck-v7';
+// Run tools/bump-version.sh whenever you change files that should be re-downloaded:
+// it updates VERSION here and APP_VERSION in js/version.js together.
+const VERSION = 'pattern-deck-v8';
 
 const SHELL = [
   './',
@@ -12,6 +13,7 @@ const SHELL = [
   './js/srs.js',
   './js/data.js',
   './js/settings.js',
+  './js/version.js',
   './js/theme.js',
   './js/util.js',
   './js/views/today.js',
@@ -26,7 +28,8 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)));
+  // cache: 'reload' skips the browser's HTTP cache, so an update never mixes in old files
+  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' })))));
   self.skipWaiting();
 });
 

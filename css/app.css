@@ -553,6 +553,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .group-row.danger { color: var(--bad-fg); cursor: pointer; justify-content: center; font-weight: 600; }
 .group-row select { width: auto; border: 0; background: transparent; color: var(--muted); padding: 8px 0 8px 8px; text-align: right; box-shadow: none; }
 .info-row { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--hairline); }
+.update-row { justify-content: space-between; min-height: 52px; padding: 8px 16px; }
+.update-row svg { vertical-align: -3px; color: var(--easy); }
+.btn.small-btn { min-height: 36px; padding: 0 14px; font-size: 14px; width: auto; }
 .footnote { margin: 8px 4px 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .footnote svg { vertical-align: -2px; }
 
