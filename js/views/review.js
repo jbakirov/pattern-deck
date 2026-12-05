@@ -26,7 +26,7 @@ export async function render(root, params, isStale) {
     queue = shuffle(pool);
     practice = true;
   }
-  queue = queue.slice(0, settings.sessionSize);
+  if (settings.sessionSize > 0) queue = queue.slice(0, settings.sessionSize);
 
   let total = queue.length;
   let done = 0;
@@ -179,7 +179,7 @@ export async function render(root, params, isStale) {
         <button type="button" class="btn secondary" data-act="hint"${hint ? ' disabled' : ''}>${icon('bulb', 18)}Hint</button>
         <button type="button" class="btn primary grow" data-act="flip">Show answer</button>
       </div>
-      <p class="muted small center">Tap to see the answer<span class="swipe-tip">Know it? Swipe → · ← Again</span></p>`;
+      <p class="muted small center">Tap to see the answer<span class="swipe-tip">Know it? Swipe → Easy · ← Again</span></p>`;
   }
 
   function gradeBar(c) {
@@ -247,7 +247,7 @@ export async function render(root, params, isStale) {
     haptic();
     const card = queue[0];
     const when = formatInterval(nextInterval(card.srs, g));
-    await flyOut(g === 0 ? -1 : 1, fromSwipe);
+    await flyOut(g, fromSwipe);
     const at = Date.now();
     const updated = { ...card, srs: applyGrade(card.srs, g, at) };
     try {
@@ -275,10 +275,11 @@ export async function render(root, params, isStale) {
   }
 
   // The graded card leaves the screen: left for Again, right for the others.
-  function flyOut(dir, fromSwipe) {
+  function flyOut(g, fromSwipe) {
     const el = root.querySelector('.flashcard');
     if (!el || reduceMotion) return Promise.resolve();
-    el.dataset.swipe = dir < 0 ? 'again' : 'good';
+    const dir = g === 0 ? -1 : 1;
+    el.dataset.swipe = g === 0 ? 'again' : g === 3 ? 'easy' : 'good';
     if (!fromSwipe) el.style.transform = 'none';
     void el.offsetWidth; // start from where the card is now
     el.classList.add('fly-out');
@@ -316,7 +317,7 @@ export async function render(root, params, isStale) {
       if (!axis && Math.hypot(dx, dy) > 10) axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
       if (axis === 'x') {
         el.style.transform = `translateX(${dx * 0.6}px) rotate(${dx * 0.02}deg)`;
-        el.dataset.swipe = dx > 60 ? 'good' : dx < -60 ? 'again' : '';
+        el.dataset.swipe = dx > 60 ? (flipped ? 'good' : 'easy') : dx < -60 ? 'again' : '';
       } else if (axis === 'y' && !flipped && !el.classList.contains('scrollable')) {
         el.style.transform = `translateY(${Math.min(0, dy) * 0.4}px)`;
       }
@@ -328,7 +329,7 @@ export async function render(root, params, isStale) {
       if (axis === 'x' && Math.abs(x) > 90) {
         tracking = false;
         el.classList.remove('dragging');
-        grade(x > 0 ? 2 : 0, true);   // right = Good, left = Again, from either side
+        grade(x > 0 ? (flipped ? 2 : 3) : 0, true);   // right = Easy on the front, Good on the back; left = Again
         return;
       }
       const scrolled = Math.abs(el.scrollTop - startScroll) > 2;

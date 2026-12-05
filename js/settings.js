@@ -3,7 +3,7 @@ const KEY = 'pd-settings';
 
 const DEFAULTS = {
   theme: 'system', // 'system' | 'light' | 'dark'
-  sessionSize: 20, // max cards per review session
+  sessionSize: 20, // max cards per review session; 0 = all due cards
   showCode: true, // show the solution code on the answer side
   wrapCode: true, // wrap long code lines instead of scrolling sideways
   lastBackup: null, // ms timestamp of the last export

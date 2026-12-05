@@ -7,7 +7,7 @@ import { esc, icon, toast, formatBytes } from '../util.js';
 import { APP_VERSION, APP_DATE } from '../version.js';
 
 const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
-const SESSION_SIZES = [10, 15, 20, 30, 50, 100];
+const SESSION_SIZES = [10, 15, 20, 30, 50, 100, 0]; // 0 = all
 
 export async function render(root, params, isStale) {
   const [cards, reviews, persisted] = await Promise.all([
@@ -39,7 +39,7 @@ export async function render(root, params, isStale) {
           <label class="group-row" for="session-size">
             <span>Cards per session</span>
             <select id="session-size">
-              ${SESSION_SIZES.map((n) => `<option value="${n}"${n === s.sessionSize ? ' selected' : ''}>${n}</option>`).join('')}
+              ${SESSION_SIZES.map((n) => `<option value="${n}"${n === s.sessionSize ? ' selected' : ''}>${n || 'All'}</option>`).join('')}
             </select>
           </label>
           <label class="group-row" for="show-code">

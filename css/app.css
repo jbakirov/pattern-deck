@@ -303,12 +303,14 @@ body.fullscreen .tabbar { display: none; }
 .flashcard { position: relative; }
 
 /* stamp while dragging past the threshold */
-.flashcard[data-swipe="good"]::before, .flashcard[data-swipe="again"]::before {
+.flashcard[data-swipe="good"]::before, .flashcard[data-swipe="again"]::before, .flashcard[data-swipe="easy"]::before {
   position: absolute; top: 18px; z-index: 2; pointer-events: none;
   font: 800 15px var(--font); letter-spacing: 0.12em; padding: 6px 12px;
   border: 2px solid currentColor; border-radius: 10px; background: var(--surface);
 }
 .flashcard[data-swipe="good"]::before { content: "GOOD"; left: 18px; color: var(--easy); transform: rotate(-8deg); }
+.flashcard[data-swipe="easy"]::before { content: "EASY"; left: 18px; color: var(--info-fg); transform: rotate(-8deg); }
+.flashcard[data-swipe="easy"] { border-color: var(--info-fg); }
 .flashcard[data-swipe="again"]::before { content: "AGAIN"; right: 18px; color: var(--hard); transform: rotate(8deg); }
 
 /* graded card leaves */

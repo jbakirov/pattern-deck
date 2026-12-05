@@ -10,7 +10,7 @@ export async function render(root, params, isStale) {
   const now = Date.now();
   const { sessionSize } = getSettings();
   const due = cards.filter((c) => isDue(c, now));
-  const session = Math.min(due.length, sessionSize);
+  const session = sessionSize > 0 ? Math.min(due.length, sessionSize) : due.length;
   const doneToday = reviews.filter((r) => r.at >= startOfDay(now)).length;
   const streak = streakDays(reviews, now);
   const dateLabel = new Date(now).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
@@ -74,7 +74,7 @@ function hero(cards, due, session, doneToday, now) {
         </div>
       </div>
       <div class="bar" role="progressbar" aria-label="Reviewed today" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
-      <a class="btn primary block" href="#/review">Start review · ~${minutes} min</a>
+      <a class="btn primary block" href="#/review">Start review · ~${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`}</a>
       ${due.length > session ? `<p class="muted small center" style="margin:-6px 0 0">${session} cards this session · change in Settings</p>` : ''}
     </section>`;
 }
