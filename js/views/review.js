@@ -179,7 +179,7 @@ export async function render(root, params, isStale) {
         <button type="button" class="btn secondary" data-act="hint"${hint ? ' disabled' : ''}>${icon('bulb', 18)}Hint</button>
         <button type="button" class="btn primary grow" data-act="flip">Show answer</button>
       </div>
-      <p class="muted small center">Tap the card or swipe up to flip</p>`;
+      <p class="muted small center">Tap to see the answer<span class="swipe-tip">Know it? Swipe → · ← Again</span></p>`;
   }
 
   function gradeBar(c) {
@@ -291,8 +291,10 @@ export async function render(root, params, isStale) {
   function attachGestures(el) {
     if (!el) return;
     let sx = 0, sy = 0, dx = 0, dy = 0, tracking = false, startScroll = 0;
+    let axis = null; // 'x' = sideways swipe to grade (front or back), 'y' = scroll / swipe up to flip
     const reset = () => {
       tracking = false;
+      axis = null;
       el.classList.remove('dragging');
       el.style.transform = '';
       delete el.dataset.swipe;
@@ -301,6 +303,7 @@ export async function render(root, params, isStale) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (e.target.closest('a, button, .code, input, textarea')) return;
       tracking = true;
+      axis = null;
       sx = e.clientX; sy = e.clientY; dx = 0; dy = 0;
       startScroll = el.scrollTop;
       el.classList.add('dragging');
@@ -309,26 +312,29 @@ export async function render(root, params, isStale) {
       if (!tracking) return;
       dx = e.clientX - sx;
       dy = e.clientY - sy;
-      if (!flipped) {
-        if (!el.classList.contains('scrollable')) el.style.transform = `translateY(${Math.min(0, dy) * 0.4}px)`;
-      } else {
+      // lock to one direction after the first few pixels, so a scroll never grades
+      if (!axis && Math.hypot(dx, dy) > 10) axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+      if (axis === 'x') {
         el.style.transform = `translateX(${dx * 0.6}px) rotate(${dx * 0.02}deg)`;
         el.dataset.swipe = dx > 60 ? 'good' : dx < -60 ? 'again' : '';
+      } else if (axis === 'y' && !flipped && !el.classList.contains('scrollable')) {
+        el.style.transform = `translateY(${Math.min(0, dy) * 0.4}px)`;
       }
     });
     el.addEventListener('pointerup', () => {
       if (!tracking) return;
       const wasTap = Math.abs(dx) < 8 && Math.abs(dy) < 8;
       const x = dx, y = dy;
-      if (flipped && Math.abs(x) > 90) {
+      if (axis === 'x' && Math.abs(x) > 90) {
         tracking = false;
         el.classList.remove('dragging');
-        grade(x > 0 ? 2 : 0, true);
+        grade(x > 0 ? 2 : 0, true);   // right = Good, left = Again, from either side
         return;
       }
       const scrolled = Math.abs(el.scrollTop - startScroll) > 2;
+      const lockedX = axis === 'x';
       reset();
-      if (scrolled) return;   // that was a scroll, not a swipe or a tap
+      if (scrolled || lockedX) return;   // a scroll or a short sideways drag: nothing to do
       const canSwipeUp = !el.classList.contains('scrollable');
       if (!flipped && (wasTap || (canSwipeUp && y < -60))) flip();
     });
