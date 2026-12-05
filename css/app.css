@@ -299,6 +299,46 @@ body.fullscreen .tabbar { display: none; }
 }
 .flashcard.is-back { touch-action: pan-y; cursor: grab; user-select: text; -webkit-user-select: text; }
 .flashcard.dragging { transition: none; }
+.card-stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.flashcard { position: relative; }
+
+/* stamp while dragging past the threshold */
+.flashcard[data-swipe="good"]::before, .flashcard[data-swipe="again"]::before {
+  position: absolute; top: 18px; z-index: 2; pointer-events: none;
+  font: 800 15px var(--font); letter-spacing: 0.12em; padding: 6px 12px;
+  border: 2px solid currentColor; border-radius: 10px; background: var(--surface);
+}
+.flashcard[data-swipe="good"]::before { content: "GOOD"; left: 18px; color: var(--easy); transform: rotate(-8deg); }
+.flashcard[data-swipe="again"]::before { content: "AGAIN"; right: 18px; color: var(--hard); transform: rotate(8deg); }
+
+/* graded card leaves */
+.flashcard.fly-out { transition: transform 0.24s ease-in, opacity 0.24s ease-in; pointer-events: none; }
+
+/* next card arrives and glows once */
+.card-enter { animation: card-enter 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), card-glow 1.1s ease-out; }
+@keyframes card-enter {
+  from { transform: translateY(28px) scale(0.96); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes card-glow {
+  0% { box-shadow: var(--shadow), 0 0 0 0 transparent; border-color: var(--border); }
+  30% { box-shadow: var(--shadow), 0 0 0 4px var(--accent-soft), 0 0 28px 2px color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+  100% { box-shadow: var(--shadow), 0 0 0 0 transparent; border-color: var(--border); }
+}
+
+/* what the last card was graded, fades away */
+.grade-pill {
+  position: absolute; top: -6px; left: 50%; z-index: 3; transform: translate(-50%, -50%);
+  padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap;
+  box-shadow: var(--shadow); pointer-events: none;
+  animation: pill-fade 1.6s ease-out forwards;
+}
+@keyframes pill-fade {
+  0% { opacity: 0; transform: translate(-50%, -30%); }
+  12% { opacity: 1; transform: translate(-50%, -50%); }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
 .flashcard[data-swipe="good"] { border-color: var(--easy); }
 .flashcard[data-swipe="again"] { border-color: var(--hard); }
 .flip-in { animation: flip-in 0.22s ease-out; }
@@ -590,4 +630,7 @@ body.fullscreen .toast { bottom: auto; top: calc(var(--safe-top) + 64px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grade-pill { animation: pill-fade 1.6s linear forwards !important; }
 }

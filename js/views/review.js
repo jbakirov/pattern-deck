@@ -34,6 +34,8 @@ export async function render(root, params, isStale) {
   let hint = false;
   let busy = false;
   let solIndex = null; // which solution tab is open; null = the last (most optimized)
+  let lastGrade = null; // { g, when } of the card just graded, shown briefly over the next one
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const tally = [0, 0, 0, 0];
 
   const onKey = (e) => {
@@ -48,9 +50,13 @@ export async function render(root, params, isStale) {
   draw();
   return () => document.removeEventListener('keydown', onKey);
 
-  function draw(animate = false) {
+  function draw(animate = false, entering = false) {
     if (!queue.length) return drawDone();
     const c = queue[0];
+    const pill = lastGrade
+      ? `<div class="grade-pill grade-${GRADES[lastGrade.g].key}" role="status">${GRADES[lastGrade.g].label} · ${esc(lastGrade.when)}</div>`
+      : '';
+    lastGrade = null;
     const pct = Math.round((done / total) * 100);
     root.innerHTML = `
       <div class="review">
@@ -61,9 +67,12 @@ export async function render(root, params, isStale) {
         </div>
         ${diffChips}
         ${practice ? `<div class="practice-note">Practice · ${esc(filterLabel)} · nothing due, grading still updates the schedule</div>` : ''}
-        <article class="flashcard${flipped ? ' is-back' : ''}${animate ? ' flip-in' : ''}" aria-live="polite">
+        <div class="card-stage">
+        ${pill}
+        <article class="flashcard${flipped ? ' is-back' : ''}${entering ? ' card-enter' : animate ? ' flip-in' : ''}" aria-live="polite">
           ${flipped ? back(c) : front(c)}
         </article>
+        </div>
         <div class="review-foot">${flipped ? gradeBar(c) : frontBar()}</div>
       </div>`;
     bind();
@@ -208,11 +217,13 @@ export async function render(root, params, isStale) {
     draw(true);
   }
 
-  async function grade(g) {
+  async function grade(g, fromSwipe = false) {
     if (busy || !queue.length) return;
     busy = true;
     haptic();
     const card = queue[0];
+    const when = formatInterval(nextInterval(card.srs, g));
+    await flyOut(g === 0 ? -1 : 1, fromSwipe);
     const at = Date.now();
     const updated = { ...card, srs: applyGrade(card.srs, g, at) };
     try {
@@ -235,7 +246,21 @@ export async function render(root, params, isStale) {
     hint = false;
     solIndex = null;
     busy = false;
-    draw(true);
+    lastGrade = { g, when };
+    draw(false, !reduceMotion);
+  }
+
+  // The graded card leaves the screen: left for Again, right for the others.
+  function flyOut(dir, fromSwipe) {
+    const el = root.querySelector('.flashcard');
+    if (!el || reduceMotion) return Promise.resolve();
+    el.dataset.swipe = dir < 0 ? 'again' : 'good';
+    if (!fromSwipe) el.style.transform = 'none';
+    void el.offsetWidth; // start from where the card is now
+    el.classList.add('fly-out');
+    el.style.transform = `translateX(${dir * 120}vw) rotate(${dir * 14}deg)`;
+    el.style.opacity = '0';
+    return new Promise((resolve) => setTimeout(resolve, 240));
   }
 
   // Front: tap or swipe up to flip. Back: swipe right = Good, left = Again.
@@ -270,11 +295,14 @@ export async function render(root, params, isStale) {
       if (!tracking) return;
       const wasTap = Math.abs(dx) < 8 && Math.abs(dy) < 8;
       const x = dx, y = dy;
+      if (flipped && Math.abs(x) > 90) {
+        tracking = false;
+        el.classList.remove('dragging');
+        grade(x > 0 ? 2 : 0, true);
+        return;
+      }
       reset();
-      if (!flipped) {
-        if (y < -60 || wasTap) flip();
-      } else if (x > 90) grade(2);
-      else if (x < -90) grade(0);
+      if (!flipped && (y < -60 || wasTap)) flip();
     });
     el.addEventListener('pointercancel', reset);
   }
