@@ -36,6 +36,26 @@ export async function render(root, params, isStale) {
   let solIndex = null; // which solution tab is open; null = the last (most optimized)
   let lastGrade = null; // { g, when } of the card just graded, shown briefly over the next one
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let sizeWatch = null; // ResizeObserver for the current card
+
+  // A front side taller than the card scrolls (touch-action: pan-y); one that fits keeps
+  // swipe-up-to-flip. Content can grow after drawing (slide-in, pictures, the hint), so this
+  // is re-checked whenever the card or anything in it changes size.
+  function watchScrollable(el) {
+    sizeWatch?.disconnect();
+    sizeWatch = null;
+    if (!el || flipped) return;
+    const check = () => el.classList.toggle('scrollable', el.scrollHeight > el.clientHeight + 2);
+    check();
+    if ('ResizeObserver' in window) {
+      sizeWatch = new ResizeObserver(check);
+      sizeWatch.observe(el);
+      for (const child of el.children) sizeWatch.observe(child);
+    }
+    el.querySelectorAll('img').forEach((img) => img.addEventListener('load', check, { once: true }));
+    requestAnimationFrame(check);
+    setTimeout(check, 400);
+  }
   const tally = [0, 0, 0, 0];
 
   const onKey = (e) => {
@@ -48,7 +68,10 @@ export async function render(root, params, isStale) {
   };
   document.addEventListener('keydown', onKey);
   draw();
-  return () => document.removeEventListener('keydown', onKey);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    sizeWatch?.disconnect();
+  };
 
   function draw(animate = false, entering = false) {
     if (!queue.length) return drawDone();
@@ -208,7 +231,7 @@ export async function render(root, params, isStale) {
       root.querySelector('.sol-body').innerHTML = solutionBody(sols[i]);
     });
     const cardEl = root.querySelector('.flashcard');
-    if (cardEl && !flipped && cardEl.scrollHeight > cardEl.clientHeight + 2) cardEl.classList.add('scrollable');
+    watchScrollable(cardEl);
     attachGestures(cardEl);
   }
 
@@ -267,7 +290,7 @@ export async function render(root, params, isStale) {
   // Front: tap or swipe up to flip. Back: swipe right = Good, left = Again.
   function attachGestures(el) {
     if (!el) return;
-    let sx = 0, sy = 0, dx = 0, dy = 0, tracking = false;
+    let sx = 0, sy = 0, dx = 0, dy = 0, tracking = false, startScroll = 0;
     const reset = () => {
       tracking = false;
       el.classList.remove('dragging');
@@ -279,6 +302,7 @@ export async function render(root, params, isStale) {
       if (e.target.closest('a, button, .code, input, textarea')) return;
       tracking = true;
       sx = e.clientX; sy = e.clientY; dx = 0; dy = 0;
+      startScroll = el.scrollTop;
       el.classList.add('dragging');
     });
     el.addEventListener('pointermove', (e) => {
@@ -286,7 +310,7 @@ export async function render(root, params, isStale) {
       dx = e.clientX - sx;
       dy = e.clientY - sy;
       if (!flipped) {
-        el.style.transform = `translateY(${Math.min(0, dy) * 0.4}px)`;
+        if (!el.classList.contains('scrollable')) el.style.transform = `translateY(${Math.min(0, dy) * 0.4}px)`;
       } else {
         el.style.transform = `translateX(${dx * 0.6}px) rotate(${dx * 0.02}deg)`;
         el.dataset.swipe = dx > 60 ? 'good' : dx < -60 ? 'again' : '';
@@ -302,8 +326,11 @@ export async function render(root, params, isStale) {
         grade(x > 0 ? 2 : 0, true);
         return;
       }
+      const scrolled = Math.abs(el.scrollTop - startScroll) > 2;
       reset();
-      if (!flipped && (y < -60 || wasTap)) flip();
+      if (scrolled) return;   // that was a scroll, not a swipe or a tap
+      const canSwipeUp = !el.classList.contains('scrollable');
+      if (!flipped && (wasTap || (canSwipeUp && y < -60))) flip();
     });
     el.addEventListener('pointercancel', reset);
   }
