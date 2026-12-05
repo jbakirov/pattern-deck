@@ -7,6 +7,7 @@
 //
 // Card fields (all optional except number, slug or id; see README.md):
 //   number, title, slug, difficulty, patterns (or tags / topicTags), statement, example,
+//   signature (empty Java method stub), constraints (one per line),
 //   insight, gotcha, url, srs, and solutions: [{ label, language, code, time, space, explanation, source }]
 //   (a single legacy code/language/time/space is still accepted and shown as one solution)
 //
@@ -18,7 +19,7 @@ import { getAllCards, getAllReviews, bulkPut } from './db.js';
 import { importedSrs, isValidSrs } from './srs.js';
 import { DIFFICULTIES, titleFromSlug, normalizeLang } from './util.js';
 
-const TEXT_FIELDS = ['title', 'slug', 'statement', 'example', 'insight', 'code', 'language', 'time', 'space', 'gotcha', 'url'];
+const TEXT_FIELDS = ['title', 'slug', 'statement', 'example', 'signature', 'constraints', 'insight', 'code', 'language', 'time', 'space', 'gotcha', 'url'];
 
 export async function exportData() {
   const [cards, reviews] = await Promise.all([getAllCards(), getAllReviews()]);
@@ -41,6 +42,8 @@ export function blankCard(id) {
     patterns: [],
     statement: '',
     example: '',
+    signature: '',
+    constraints: '',
     insight: '',
     solutions: [],
     code: '',

@@ -78,6 +78,8 @@ export async function render(root, params, isStale) {
       <h1 class="fc-title">${esc(c.title)}</h1>
       ${c.statement ? `<p class="fc-statement">${esc(c.statement)}</p>` : ''}
       ${c.example ? `<div class="code-chip mono">${esc(c.example)}</div>` : ''}
+      ${c.signature ? `<section class="stack-6 fc-signature"><div class="label">Signature</div>${renderCode(c.signature, { wrap: settings.wrapCode })}</section>` : ''}
+      ${c.constraints ? `<section class="stack-6"><div class="label">Constraints</div><ul class="constraints">${c.constraints.split('\n').filter((l) => l.trim()).map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : ''}
       ${hint ? `<div class="hint-box">${icon('bulb', 18)}<span>Pattern: <b>${esc(c.patterns.join(', ') || 'not set')}</b></span></div>` : ''}
       <div class="recall">
         <div class="label">Recall before you flip</div>
@@ -195,7 +197,9 @@ export async function render(root, params, isStale) {
       const i = Math.min(solIndex ?? sols.length - 1, sols.length - 1);
       root.querySelector('.sol-body').innerHTML = solutionBody(sols[i]);
     });
-    attachGestures(root.querySelector('.flashcard'));
+    const cardEl = root.querySelector('.flashcard');
+    if (cardEl && !flipped && cardEl.scrollHeight > cardEl.clientHeight + 2) cardEl.classList.add('scrollable');
+    attachGestures(cardEl);
   }
 
   function flip() {

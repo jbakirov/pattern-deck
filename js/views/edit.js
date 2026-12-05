@@ -80,6 +80,16 @@ export async function render(root, params, isStale) {
       </div>
 
       <div class="field">
+        <label for="f-signature">Method signature <span class="opt">(optional)</span></label>
+        <textarea id="f-signature" class="mono" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="class Solution {&#10;    public int lengthOfLongestSubstring(String s) { }&#10;}">${esc(card.signature || '')}</textarea>
+      </div>
+
+      <div class="field">
+        <label for="f-constraints">Constraints <span class="opt">(optional, one per line)</span></label>
+        <textarea id="f-constraints" rows="3" placeholder="0 ≤ s.length ≤ 5 · 10⁴">${esc(card.constraints || '')}</textarea>
+      </div>
+
+      <div class="field">
         <label for="f-insight">Key insight — one or two sentences</label>
         <textarea id="f-insight" rows="3" placeholder="Grow the right edge; on a repeat, jump left past the char’s last seen index.">${esc(card.insight)}</textarea>
       </div>
@@ -266,6 +276,8 @@ export async function render(root, params, isStale) {
       patterns: allPatterns.filter((p) => selected.has(p)),
       statement: value('#f-statement'),
       example: value('#f-example'),
+      signature: $('#f-signature').value.replace(/\s+$/, ''),
+      constraints: value('#f-constraints'),
       insight: value('#f-insight'),
       solutions: solutions
         .map((s) => ({
