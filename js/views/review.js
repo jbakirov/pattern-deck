@@ -23,7 +23,8 @@ export async function render(root, params, isStale) {
   const pool = single ? [single] : cards.filter((c) => inDeck(c) && inPattern(c) && inDifficulty(c));
   const chipBase = pattern ? `#/review?${designDeck ? 'deck=design&' : ''}pattern=${encodeURIComponent(pattern)}` : designDeck ? '#/review?deck=design' : '';
   const diffChips = chipBase && !single ? difficultyChips(cards.filter((c) => inDeck(c) && inPattern(c)), chipBase, difficulty, now) : '';
-  let queue = pool.filter((c) => isDue(c, now)).sort((a, b) => a.srs.due - b.srs.due);
+  // Cards due at the same time (e.g. just imported) keep their curated order, easy → hard.
+  let queue = pool.filter((c) => isDue(c, now)).sort((a, b) => a.srs.due - b.srs.due || (a.order ?? 1e9) - (b.order ?? 1e9));
   let practice = false;
   if (!queue.length && filterLabel) {
     // Nothing due in this group: practise all of it in random order.

@@ -208,6 +208,7 @@ function mergeCard(prev, raw, id) {
   }
   if (!Array.isArray(card.followUps)) card.followUps = [];
   if (raw.deck === 'design' || raw.deck === 'coding') card.deck = raw.deck;
+  if (Number.isFinite(raw.order)) card.order = raw.order;   // position in a curated list (easy → hard)
   if (raw.design) {
     const design = normalizeDesign(raw.design);
     if (design) card.design = design;

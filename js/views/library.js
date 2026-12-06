@@ -70,7 +70,7 @@ export async function render(root, params, isStale) {
   }
 
   function drawList() {
-    const shown = deckCards().filter(matches).sort((a, b) => a.srs.due - b.srs.due);
+    const shown = deckCards().filter(matches).sort((a, b) => a.srs.due - b.srs.due || (a.order ?? 1e9) - (b.order ?? 1e9));
     if (!cards.length) {
       list.innerHTML = `<div class="empty-list">No cards yet. <a href="#/add">Add your first problem</a>.</div>`;
       return;
