@@ -439,7 +439,8 @@ pre.code {
 .solutions { display: flex; flex-direction: column; gap: 12px; }
 .sol-tabs { grid-auto-columns: max-content; overflow-x: auto; scrollbar-width: none; }
 .sol-tabs::-webkit-scrollbar { display: none; }
-.sol-tabs button { padding: 0 14px; white-space: nowrap; }
+/* solution names can be long: wrap onto two lines instead of cutting them off */
+.sol-tabs button { padding: 4px 6px; white-space: normal; line-height: 1.2; font-size: 13px; }
 .sol-body { display: flex; flex-direction: column; gap: 10px; }
 .sol-why { font-size: 15px; line-height: 1.45; color: var(--text-2); }
 .code-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: -6px; }
