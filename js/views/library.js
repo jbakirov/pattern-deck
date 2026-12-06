@@ -1,6 +1,7 @@
 import { getAllCards, getAllReviews } from '../db.js';
 import { DAY, addDays, startOfDay, daysBetween, isDue, isMastered } from '../srs.js';
 import { esc, icon, diffClass, cardLabel } from '../util.js';
+import { isDesign } from '../data.js';
 
 const FILTERS = [
   ['all', 'All'],
@@ -11,12 +12,16 @@ const FILTERS = [
 const WEEKS = 15;
 
 export async function render(root, params, isStale) {
-  const [cards, reviews] = await Promise.all([getAllCards(), getAllReviews()]);
+  const [allCards, reviews] = await Promise.all([getAllCards(), getAllReviews()]);
   if (isStale()) return;
 
   const now = Date.now();
   let query = '';
   let filter = 'all';
+  const hasDesign = allCards.some(isDesign);
+  let deck = hasDesign && params.deck === 'design' ? 'design' : 'coding';
+  const deckCards = () => allCards.filter((c) => isDesign(c) === (deck === 'design'));
+  const cards = allCards;
 
   const recent = reviews.filter((r) => r.at >= now - 30 * DAY);
   const recall = recent.length ? `${Math.round((recent.filter((r) => r.grade > 0).length / recent.length) * 100)}%` : '—';
@@ -24,6 +29,11 @@ export async function render(root, params, isStale) {
   root.innerHTML = `
     <div class="screen">
       <h1>Library</h1>
+      ${hasDesign ? `
+      <div class="segmented deck-switch" role="group" aria-label="Deck">
+        <button type="button" data-deck="coding" aria-pressed="${deck === 'coding'}">Coding</button>
+        <button type="button" data-deck="design" aria-pressed="${deck === 'design'}">System design</button>
+      </div>` : ''}
       <div class="input-icon">${icon('search', 18)}
         <input id="q" type="search" placeholder="Search title, #, pattern…" aria-label="Search problems" autocomplete="off" autocapitalize="off">
       </div>
@@ -60,7 +70,7 @@ export async function render(root, params, isStale) {
   }
 
   function drawList() {
-    const shown = cards.filter(matches).sort((a, b) => a.srs.due - b.srs.due);
+    const shown = deckCards().filter(matches).sort((a, b) => a.srs.due - b.srs.due);
     if (!cards.length) {
       list.innerHTML = `<div class="empty-list">No cards yet. <a href="#/add">Add your first problem</a>.</div>`;
       return;
@@ -72,7 +82,7 @@ export async function render(root, params, isStale) {
     list.innerHTML = shown.map((c) => {
       const due = dueLabel(c, now);
       return `
-        <a class="list-item" href="#/edit/${encodeURIComponent(c.id)}">
+        <a class="list-item" href="${isDesign(c) ? `#/review?card=${encodeURIComponent(c.id)}` : `#/edit/${encodeURIComponent(c.id)}`}">
           <span class="dot ${diffClass(c.difficulty)}" aria-hidden="true"></span>
           <span class="li-main">
             <span class="li-title">${esc(cardLabel(c))}</span>
@@ -83,6 +93,13 @@ export async function render(root, params, isStale) {
     }).join('');
   }
 
+  root.querySelector('.deck-switch')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-deck]');
+    if (!btn) return;
+    deck = btn.dataset.deck;
+    root.querySelectorAll('[data-deck]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    drawList();
+  });
   root.querySelector('#q').addEventListener('input', (e) => {
     query = e.target.value.trim().toLowerCase();
     drawList();

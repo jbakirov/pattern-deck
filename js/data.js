@@ -11,6 +11,10 @@
 //   examples: [{ input, output, explanation, image }], figures: [image] (images as data:image URIs),
 //   insight, gotcha, url, srs, and solutions: [{ label, language, code, time, space, explanation, source }],
 //   followUps: [{ question, answer, tab, code, time, space }] (tab = the label of a solution that answers it)
+//   deck: 'coding' (default) or 'design'. System design cards keep their answer in `design`:
+//   { summary, functional, nonFunctional, estimates, flow, keyDecisions: [{ title, why }],
+//     sections: [{ title, body, options: [{ name, summary, pros, cons }], choice, followUps: [{ question, answer }] }],
+//     tech: [{ component, choice, why, alternatives }], pitfalls }
 //   (a single legacy code/language/time/space is still accepted and shown as one solution)
 //
 // Merging rules: cards are matched by id ("p-<number>"). Non-empty incoming fields
@@ -86,6 +90,33 @@ export function normalizeExample(raw) {
   };
   return ex.input || ex.output || ex.image ? ex : null;
 }
+
+const textOf = (v) => str(v).trim();
+const textList = (v) => (Array.isArray(v) ? v.map(textOf).filter(Boolean) : []);
+const objList = (v, fn, key) => (Array.isArray(v) ? v.map(fn).filter((x) => x[key]) : []);
+
+export function normalizeDesign(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    summary: textOf(raw.summary),
+    functional: textList(raw.functional),
+    nonFunctional: textList(raw.nonFunctional),
+    estimates: textList(raw.estimates),
+    flow: textList(raw.flow),
+    keyDecisions: objList(raw.keyDecisions, (d) => ({ title: textOf(d?.title), why: textOf(d?.why) }), 'title'),
+    sections: objList(raw.sections, (s) => ({
+      title: textOf(s?.title),
+      body: textOf(s?.body),
+      options: objList(s?.options, (o) => ({ name: textOf(o?.name), summary: textOf(o?.summary), pros: textList(o?.pros), cons: textList(o?.cons) }), 'name'),
+      choice: textOf(s?.choice),
+      followUps: objList(s?.followUps, (f) => ({ question: textOf(f?.question), answer: textOf(f?.answer) }), 'question'),
+    }), 'title'),
+    tech: objList(raw.tech, (t) => ({ component: textOf(t?.component), choice: textOf(t?.choice), why: textOf(t?.why), alternatives: textOf(t?.alternatives) }), 'component'),
+    pitfalls: textList(raw.pitfalls),
+  };
+}
+
+export const isDesign = (card) => card?.deck === 'design';
 
 export function normalizeFollowUp(raw) {
   const f = {
@@ -176,6 +207,11 @@ function mergeCard(prev, raw, id) {
     if (followUps.length) card.followUps = followUps;
   }
   if (!Array.isArray(card.followUps)) card.followUps = [];
+  if (raw.deck === 'design' || raw.deck === 'coding') card.deck = raw.deck;
+  if (raw.design) {
+    const design = normalizeDesign(raw.design);
+    if (design) card.design = design;
+  }
   if (!Array.isArray(card.examples)) card.examples = [];
   if (!Array.isArray(card.figures)) card.figures = [];
   if (!card.title) card.title = titleFromSlug(card.slug) || (card.number ? `Problem ${card.number}` : 'Untitled');
@@ -211,6 +247,7 @@ export async function importData(json) {
     const number = parseNumber(raw);
     const slug = typeof raw.slug === 'string' ? raw.slug.trim() : (raw.titleSlug || '');
     if (!number && !slug && !raw.id) continue;
+    if (raw.deck === 'design' && !(typeof raw.id === 'string' && raw.id.startsWith('sd-'))) raw = { ...raw, id: `sd-${slug}` };
     const id = typeof raw.id === 'string' && !/^p-/.test(raw.id) ? raw.id : cardIdFor({ number, slug });
     const merged = mergeCard(existing.get(id), { ...raw, slug: slug || raw.slug }, id);
     existing.set(id, merged);

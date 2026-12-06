@@ -1,8 +1,8 @@
 import { getAllCards, saveReview } from '../db.js';
 import { getSettings, setSettings } from '../settings.js';
-import { getSolutions } from '../data.js';
+import { isDesign, getSolutions } from '../data.js';
 import { GRADES, applyGrade, nextInterval, formatInterval, isDue } from '../srs.js';
-import { esc, icon, diffClass, renderCode, langName, haptic, toast, shuffle } from '../util.js';
+import { esc, icon, diffClass, renderCode, langName, haptic, toast, shuffle, mdLite, inlineMd } from '../util.js';
 
 export async function render(root, params, isStale) {
   const cards = await getAllCards();
@@ -12,13 +12,17 @@ export async function render(root, params, isStale) {
   const now = Date.now();
   const pattern = params.pattern;
   const difficulty = params.difficulty;
+  const designDeck = params.deck === 'design';
+  const inDeck = (c) => isDesign(c) === designDeck;
   const inPattern = (c) => !pattern
     || (pattern === 'Unsorted' ? c.patterns.length === 0 : c.patterns.includes(pattern));
   const inDifficulty = (c) => !difficulty || c.difficulty === difficulty;
-  const filterLabel = [pattern, difficulty].filter(Boolean).join(' · ');
+  const single = params.card ? cards.find((c) => c.id === params.card) : null;
+  const filterLabel = single ? single.title : [designDeck ? 'System design' : '', pattern, difficulty].filter(Boolean).join(' · ');
 
-  const pool = cards.filter((c) => inPattern(c) && inDifficulty(c));
-  const diffChips = pattern ? difficultyChips(cards.filter(inPattern), pattern, difficulty, now) : '';
+  const pool = single ? [single] : cards.filter((c) => inDeck(c) && inPattern(c) && inDifficulty(c));
+  const chipBase = pattern ? `#/review?${designDeck ? 'deck=design&' : ''}pattern=${encodeURIComponent(pattern)}` : designDeck ? '#/review?deck=design' : '';
+  const diffChips = chipBase && !single ? difficultyChips(cards.filter((c) => inDeck(c) && inPattern(c)), chipBase, difficulty, now) : '';
   let queue = pool.filter((c) => isDue(c, now)).sort((a, b) => a.srs.due - b.srs.due);
   let practice = false;
   if (!queue.length && filterLabel) {
@@ -93,7 +97,7 @@ export async function render(root, params, isStale) {
         <div class="card-stage">
         ${pill}
         <article class="flashcard${flipped ? ' is-back' : ''}${entering ? ' card-enter' : animate ? ' flip-in' : ''}" aria-live="polite">
-          ${flipped ? back(c) : front(c)}
+          ${isDesign(c) ? (flipped ? designBack(c) : designFront(c)) : flipped ? back(c) : front(c)}
         </article>
         </div>
         <div class="review-foot">${flipped ? gradeBar(c) : frontBar()}</div>
@@ -121,6 +125,86 @@ export async function render(root, params, isStale) {
           <li>What’s the key insight?</li>
           <li>Time &amp; space complexity?</li>
         </ul>
+      </div>`;
+  }
+
+  // ---- system design cards
+  function designFront(c) {
+    return `
+      <div class="fc-top">
+        <span class="mono muted small">System design</span>
+        <span class="tag ${diffClass(c.difficulty)}">${esc(c.difficulty)}</span>
+      </div>
+      <h1 class="fc-title">${esc(c.title)}</h1>
+      ${c.statement ? `<div class="fc-statement md">${mdLite(c.statement)}</div>` : ''}
+      ${hint ? `<div class="hint-box">${icon('bulb', 18)}<span>Topics: <b>${esc(c.patterns.join(', ') || 'not set')}</b></span></div>` : ''}
+      <div class="recall">
+        <div class="label">Walk through it before you flip</div>
+        <ul>
+          <li>Requirements and scale: what must it do, how big, how fast?</li>
+          <li>API and data model</li>
+          <li>High-level components and the request path</li>
+          <li>Bottlenecks, failure modes, and the key trade-offs</li>
+        </ul>
+      </div>`;
+  }
+
+  function designBack(c) {
+    const d = c.design || {};
+    const n = (x) => (x?.length || 0);
+    const meta = (s) => [n(s.options) && `${n(s.options)} option${n(s.options) > 1 ? 's' : ''}`, n(s.followUps) && `${n(s.followUps)} follow-up${n(s.followUps) > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+    const sec = (title, inner, sub = '') => `
+      <details class="sd-sec">
+        <summary><span class="sd-sec-title">${esc(title)}</span>${sub ? `<span class="sd-sec-meta">${esc(sub)}</span>` : ''}</summary>
+        <div class="sd-sec-body md">${inner}</div>
+      </details>`;
+    const list = (items) => `<ul class="md-list">${items.map((x) => `<li>${inlineMd(x)}</li>`).join('')}</ul>`;
+    return `
+      <div class="fc-top">
+        <span class="fc-mini">System design · ${esc(c.title)}</span>
+        <button type="button" class="link-btn" data-act="unflip">Flip back</button>
+      </div>
+      ${c.patterns.length ? `<div class="chips">${c.patterns.map((p, i) => `<span class="chip${i === 0 ? ' chip-accent' : ''}">${esc(p)}</span>`).join('')}</div>` : ''}
+      ${d.summary ? `<section class="stack-6"><div class="label">The design in one paragraph</div><div class="md">${mdLite(d.summary)}</div></section>` : ''}
+      ${n(d.keyDecisions) ? `
+        <section class="stack-6">
+          <div class="label">Key decisions</div>
+          <ol class="sd-decisions">${d.keyDecisions.map((k) => `<li><b>${inlineMd(k.title)}</b><div class="md">${mdLite(k.why)}</div></li>`).join('')}</ol>
+        </section>` : ''}
+      <div class="sd-toolbar">
+        <span class="label">Walkthrough</span>
+        <button type="button" class="link-btn small" data-act="expand-all">Expand all</button>
+      </div>
+      <div class="sd-walk">
+        ${n(d.functional) || n(d.nonFunctional) ? sec('Requirements', `
+          ${n(d.functional) ? `<div class="sd-h">Functional</div>${list(d.functional)}` : ''}
+          ${n(d.nonFunctional) ? `<div class="sd-h">Non-functional</div>${list(d.nonFunctional)}` : ''}`) : ''}
+        ${n(d.estimates) ? sec('Back-of-the-envelope estimates', list(d.estimates)) : ''}
+        ${n(d.flow) ? sec('High-level architecture', `<ol class="sd-flow">${d.flow.map((f) => `<li>${inlineMd(f)}</li>`).join('')}</ol>`) : ''}
+        ${(d.sections || []).map((s) => sec(s.title, `
+          ${s.body ? mdLite(s.body) : ''}
+          ${s.options.map((o) => `
+            <div class="sd-opt">
+              <div class="sd-opt-name">${inlineMd(o.name)}</div>
+              ${o.summary ? `<div class="md">${mdLite(o.summary)}</div>` : ''}
+              ${o.pros.length ? `<ul class="sd-pros">${o.pros.map((p) => `<li>${inlineMd(p)}</li>`).join('')}</ul>` : ''}
+              ${o.cons.length ? `<ul class="sd-cons">${o.cons.map((p) => `<li>${inlineMd(p)}</li>`).join('')}</ul>` : ''}
+            </div>`).join('')}
+          ${s.choice ? `<div class="sd-choice"><div class="sd-h">What we choose and why</div>${mdLite(s.choice)}</div>` : ''}
+          ${s.followUps.length ? `
+            <div class="sd-h">Follow-ups</div>
+            ${s.followUps.map((f) => `
+              <details class="followup">
+                <summary>${inlineMd(f.question)}</summary>
+                <div class="followup-body md">${mdLite(f.answer)}</div>
+              </details>`).join('')}` : ''}`, meta(s))).join('')}
+        ${n(d.tech) ? sec('Technology choices', d.tech.map((t) => `
+          <div class="sd-tech">
+            <div class="sd-tech-head"><span class="sd-tech-comp">${inlineMd(t.component)}</span><b>${inlineMd(t.choice)}</b></div>
+            ${t.why ? mdLite(t.why) : ''}
+            ${t.alternatives ? `<p class="muted small">Alternatives: ${inlineMd(t.alternatives)}</p>` : ''}
+          </div>`).join(''), `${d.tech.length} components`) : ''}
+        ${n(d.pitfalls) ? sec('Common mistakes', list(d.pitfalls)) : ''}
       </div>`;
   }
 
@@ -230,7 +314,9 @@ export async function render(root, params, isStale) {
         <h1>${total ? 'Session complete' : 'Nothing due'}</h1>
         <p class="muted">${total
           ? `You reviewed ${done} card${done === 1 ? '' : 's'}.`
-          : 'No cards are due right now. Come back later, or practise a pattern or difficulty from Today.'}</p>
+          : designDeck
+            ? 'No system design cards are due. Import the system design file in Settings, or practise one from the Library.'
+            : 'No cards are due right now. Come back later, or practise a pattern or difficulty from Today.'}</p>
         ${total ? `<div class="tally">${GRADES.map((g) => `<div class="tally-item grade-${g.key}"><b>${tally[g.id]}</b><span>${g.label}</span></div>`).join('')}</div>` : ''}
         <a class="btn primary block" href="#/">Back to Today</a>
       </div>`;
@@ -241,6 +327,12 @@ export async function render(root, params, isStale) {
     root.querySelector('[data-act="flip"]')?.addEventListener('click', flip);
     root.querySelector('[data-act="unflip"]')?.addEventListener('click', () => { flipped = false; draw(true); });
     root.querySelectorAll('[data-grade]').forEach((b) => b.addEventListener('click', () => grade(Number(b.dataset.grade))));
+    root.querySelector('[data-act="expand-all"]')?.addEventListener('click', (e) => {
+      const secs = [...root.querySelectorAll('.sd-sec')];
+      const open = !secs.every((d) => d.open);
+      secs.forEach((d) => { d.open = open; });
+      e.currentTarget.textContent = open ? 'Collapse all' : 'Expand all';
+    });
     root.querySelectorAll('[data-show-sol]').forEach((b) => b.addEventListener('click', () => {
       const tab = root.querySelector(`[data-sol="${b.dataset.showSol}"]`);
       tab?.click();
@@ -379,10 +471,10 @@ export async function render(root, params, isStale) {
 }
 
 // Easy / Medium / Hard filter inside a pattern; the number is what's due (or the card count when nothing is due)
-function difficultyChips(patternCards, pattern, active, now) {
+function difficultyChips(patternCards, base, active, now) {
   const anyDue = patternCards.some((c) => isDue(c, now));
   const count = (list) => (anyDue ? list.filter((c) => isDue(c, now)).length : list.length);
-  const href = (d) => `#/review?pattern=${encodeURIComponent(pattern)}${d ? `&difficulty=${d}` : ''}`;
+  const href = (d) => `${base}${d ? `&difficulty=${d}` : ''}`;
   const chips = [{ label: 'All', d: '', n: count(patternCards) }];
   for (const d of ['Easy', 'Medium', 'Hard']) {
     const group = patternCards.filter((c) => c.difficulty === d);

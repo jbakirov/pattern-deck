@@ -1,7 +1,7 @@
 // Service worker: caches the app shell so the app opens and works offline.
 // Run tools/bump-version.sh whenever you change files that should be re-downloaded:
 // it updates VERSION here and APP_VERSION in js/version.js together.
-const VERSION = 'pattern-deck-v15';
+const VERSION = 'pattern-deck-v16';
 
 const SHELL = [
   './',

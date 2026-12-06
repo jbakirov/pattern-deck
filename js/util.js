@@ -49,6 +49,47 @@ export function titleFromSlug(slug) {
     .join(' ');
 }
 
+/** **bold** and `code` inside one line of already-plain text. */
+export function inlineMd(text) {
+  return esc(text)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+}
+
+/** Paragraphs, "- " lists, "1. " lists and ``` blocks. Everything is escaped first. */
+export function mdLite(text) {
+  const lines = String(text ?? '').split('\n');
+  const isBullet = (l) => /^\s*[-•] /.test(l);
+  const isNumbered = (l) => /^\s*\d+[.)] /.test(l);
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      const buf = [];
+      i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      out.push(`<pre class="md-pre">${esc(buf.join('\n'))}</pre>`);
+    } else if (isBullet(line) || isNumbered(line)) {
+      const numbered = isNumbered(line);
+      const items = [];
+      while (i < lines.length && (numbered ? isNumbered(lines[i]) : isBullet(lines[i]))) {
+        items.push(lines[i++].replace(/^\s*(?:[-•]|\d+[.)]) /, ''));
+      }
+      const tag = numbered ? 'ol' : 'ul';
+      out.push(`<${tag} class="md-list">${items.map((x) => `<li>${inlineMd(x)}</li>`).join('')}</${tag}>`);
+    } else if (!line.trim()) {
+      i++;
+    } else {
+      const buf = [];
+      while (i < lines.length && lines[i].trim() && !/^\s*```/.test(lines[i]) && !isBullet(lines[i]) && !isNumbered(lines[i])) buf.push(lines[i++].trim());
+      out.push(`<p>${inlineMd(buf.join(' '))}</p>`);
+    }
+  }
+  return out.join('');
+}
+
 export function cardLabel(card) {
   return card.number ? `${card.number} · ${card.title}` : card.title;
 }

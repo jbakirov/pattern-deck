@@ -2,10 +2,13 @@ import { getAllCards, getAllReviews } from '../db.js';
 import { getSettings } from '../settings.js';
 import { DAY, isDue, streakDays, startOfDay, daysBetween, MASTERED_DAYS } from '../srs.js';
 import { esc, icon } from '../util.js';
+import { isDesign } from '../data.js';
 
 export async function render(root, params, isStale) {
-  const [cards, reviews] = await Promise.all([getAllCards(), getAllReviews()]);
+  const [allCards, reviews] = await Promise.all([getAllCards(), getAllReviews()]);
   if (isStale()) return;
+  const cards = allCards.filter((c) => !isDesign(c));
+  const designCards = allCards.filter(isDesign);
 
   const now = Date.now();
   const { sessionSize } = getSettings();
@@ -25,6 +28,7 @@ export async function render(root, params, isStale) {
         ${streak ? `<div class="pill">${icon('flame', 16)}${streak}-day streak</div>` : ''}
       </header>
       ${cards.length === 0 ? emptyState() : hero(cards, due, session, doneToday, now)}
+      ${designSection(designCards, now)}
       ${cards.length ? difficultySection(cards, now) : ''}
       ${cards.length ? decksSection(cards, now) : ''}
       ${weakSpotNote(cards, reviews, now)}
@@ -76,6 +80,30 @@ function hero(cards, due, session, doneToday, now) {
       <div class="bar" role="progressbar" aria-label="Reviewed today" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
       <a class="btn primary block" href="#/review">Start review · ~${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`}</a>
       ${due.length > session ? `<p class="muted small center" style="margin:-6px 0 0">${session} cards this session · change in Settings</p>` : ''}
+    </section>`;
+}
+
+function designSection(cards, now) {
+  if (!cards.length) return '';
+  const due = cards.filter((c) => isDue(c, now));
+  const mastery = Math.round((cards.reduce((a, c) => a + Math.min(1, (c.srs.interval || 0) / MASTERED_DAYS), 0) / cards.length) * 100);
+  const counts = ['Easy', 'Medium', 'Hard'].map((d) => [d, cards.filter((c) => c.difficulty === d).length]).filter(([, n]) => n);
+  return `
+    <section class="card design-hero">
+      <div class="hero-row">
+        <div>
+          <div class="flabel">System design</div>
+          <div class="big-sub">${due.length ? `${due.length} due` : 'Nothing due'} <span class="muted">· ${cards.length} design${cards.length === 1 ? '' : 's'}</span></div>
+        </div>
+        <div class="diff-counts">
+          ${counts.map(([d, n]) => `<a href="#/review?deck=design&difficulty=${d}"><b class="t-${d.toLowerCase()}">${n}</b> ${d === 'Medium' ? 'med' : d.toLowerCase()}</a>`).join('')}
+        </div>
+      </div>
+      <div class="bar thin" aria-label="Mastery ${mastery}%"><div style="width:${mastery}%"></div></div>
+      <div class="design-actions">
+        <a class="btn primary block" href="#/review?deck=design">${due.length ? 'Start design review' : 'Practise a design'}</a>
+        <a class="btn ghost" href="#/library?deck=design">Browse</a>
+      </div>
     </section>`;
 }
 
