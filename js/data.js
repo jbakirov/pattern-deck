@@ -9,7 +9,8 @@
 //   number, title, slug, difficulty, patterns (or tags / topicTags), statement, example,
 //   signature (empty Java method stub), constraints (one per line),
 //   examples: [{ input, output, explanation, image }], figures: [image] (images as data:image URIs),
-//   insight, gotcha, url, srs, and solutions: [{ label, language, code, time, space, explanation, source }]
+//   insight, gotcha, url, srs, and solutions: [{ label, language, code, time, space, explanation, source }],
+//   followUps: [{ question, answer, tab, code, time, space }] (tab = the label of a solution that answers it)
 //   (a single legacy code/language/time/space is still accepted and shown as one solution)
 //
 // Merging rules: cards are matched by id ("p-<number>"). Non-empty incoming fields
@@ -47,6 +48,7 @@ export function blankCard(id) {
     constraints: '',
     examples: [],
     figures: [],
+    followUps: [],
     insight: '',
     solutions: [],
     code: '',
@@ -83,6 +85,18 @@ export function normalizeExample(raw) {
     imageWidth: Math.max(0, Math.min(2000, Number(raw?.imageWidth) || 0)),
   };
   return ex.input || ex.output || ex.image ? ex : null;
+}
+
+export function normalizeFollowUp(raw) {
+  const f = {
+    question: str(raw?.question).trim(),
+    answer: str(raw?.answer).trim(),
+    tab: str(raw?.tab).trim(),
+    code: str(raw?.code).replace(/\s+$/, ''),
+    time: str(raw?.time).trim(),
+    space: str(raw?.space).trim(),
+  };
+  return f.question ? f : null;
 }
 
 export function normalizeSolution(raw) {
@@ -157,6 +171,11 @@ function mergeCard(prev, raw, id) {
     const figures = raw.figures.map(cleanImage).filter(Boolean);
     if (figures.length) card.figures = figures;
   }
+  if (Array.isArray(raw.followUps)) {
+    const followUps = raw.followUps.map(normalizeFollowUp).filter(Boolean);
+    if (followUps.length) card.followUps = followUps;
+  }
+  if (!Array.isArray(card.followUps)) card.followUps = [];
   if (!Array.isArray(card.examples)) card.examples = [];
   if (!Array.isArray(card.figures)) card.figures = [];
   if (!card.title) card.title = titleFromSlug(card.slug) || (card.number ? `Problem ${card.number}` : 'Untitled');

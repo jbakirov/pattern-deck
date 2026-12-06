@@ -136,6 +136,7 @@ export async function render(root, params, isStale) {
         <p class="insight">${c.insight ? esc(c.insight) : '<span class="muted">No insight written yet. Add one with Edit card.</span>'}</p>
       </section>
       ${solutionsHTML(c)}
+      ${followUpsHTML(c)}
       ${c.gotcha ? `<div class="gotcha">${icon('warn', 16)}<span><b>My gotcha:</b> ${esc(c.gotcha)}</span></div>` : ''}
       <div class="fc-links">
         ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">Open problem</a> · ` : ''}<a href="#/edit/${encodeURIComponent(c.id)}">Edit card</a>
@@ -153,6 +154,35 @@ export async function render(root, params, isStale) {
             `<button type="button" role="tab" data-sol="${k}" aria-selected="${k === i}" aria-pressed="${k === i}">${esc(s.label)}</button>`).join('')}</div>`
           : `<div class="label">${esc(sols[0].label === 'Solution' ? 'Solution' : sols[0].label)}</div>`}
         <div class="sol-body" role="tabpanel">${solutionBody(sols[i])}</div>
+      </section>`;
+  }
+
+  // follow-up questions, collapsed so they don't take space until opened
+  function followUpsHTML(c) {
+    const items = c.followUps || [];
+    if (!items.length) return '';
+    const sols = getSolutions(c);
+    return `
+      <section class="stack-6 followups">
+        <div class="label">Follow-up${items.length > 1 ? 's' : ''}</div>
+        ${items.map((f) => {
+          const tabIndex = f.tab ? sols.findIndex((s) => s.label === f.tab) : -1;
+          return `
+          <details class="followup">
+            <summary>${esc(f.question)}</summary>
+            <div class="followup-body">
+              <p>${esc(f.answer)}</p>
+              ${f.time || f.space ? `
+                <div class="grid2">
+                  <div class="stat"><span>Time</span><span class="mono">${esc(f.time || '—')}</span></div>
+                  <div class="stat"><span>Space</span><span class="mono">${esc(f.space || '—')}</span></div>
+                </div>` : ''}
+              ${f.code && settings.showCode ? renderCode(f.code, { wrap: settings.wrapCode }) : ''}
+              ${tabIndex >= 0 && sols.length > 1 ? `<button type="button" class="link-btn small" data-show-sol="${tabIndex}">Show the ${esc(f.tab)} solution ↑</button>` : ''}
+              ${tabIndex >= 0 && sols.length === 1 ? `<p class="muted small">The solution above already does this.</p>` : ''}
+            </div>
+          </details>`;
+        }).join('')}
       </section>`;
   }
 
@@ -211,6 +241,11 @@ export async function render(root, params, isStale) {
     root.querySelector('[data-act="flip"]')?.addEventListener('click', flip);
     root.querySelector('[data-act="unflip"]')?.addEventListener('click', () => { flipped = false; draw(true); });
     root.querySelectorAll('[data-grade]').forEach((b) => b.addEventListener('click', () => grade(Number(b.dataset.grade))));
+    root.querySelectorAll('[data-show-sol]').forEach((b) => b.addEventListener('click', () => {
+      const tab = root.querySelector(`[data-sol="${b.dataset.showSol}"]`);
+      tab?.click();
+      root.querySelector('.solutions')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }));
     root.querySelector('.solutions')?.addEventListener('click', (e) => {
       const tab = e.target.closest('[data-sol]');
       const wrap = e.target.closest('[data-act="wrap"]');
@@ -302,7 +337,7 @@ export async function render(root, params, isStale) {
     };
     el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target.closest('a, button, .code, input, textarea')) return;
+      if (e.target.closest('a, button, .code, input, textarea, summary, details')) return;
       tracking = true;
       axis = null;
       sx = e.clientX; sy = e.clientY; dx = 0; dy = 0;

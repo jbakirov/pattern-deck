@@ -646,3 +646,19 @@ body.fullscreen .toast { bottom: auto; top: calc(var(--safe-top) + 64px); }
 @media (prefers-reduced-motion: reduce) {
   .grade-pill { animation: pill-fade 1.6s linear forwards !important; }
 }
+
+/* follow-up questions on the answer side: collapsed <details> */
+.followup { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.followup summary {
+  list-style: none; cursor: pointer; padding: 10px 12px 10px 34px; position: relative;
+  font-size: 14px; font-weight: 600; line-height: 1.35;
+}
+.followup summary::-webkit-details-marker { display: none; }
+.followup summary::before {
+  content: "›"; position: absolute; left: 13px; top: 8px; font-size: 18px; color: var(--muted);
+  transition: transform 0.15s ease;
+}
+.followup[open] summary::before { transform: rotate(90deg); }
+.followup-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.followup-body p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.followup-body .link-btn { align-self: flex-start; }
