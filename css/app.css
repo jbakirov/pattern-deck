@@ -713,6 +713,12 @@ body.fullscreen .toast { bottom: auto; top: calc(var(--safe-top) + 64px); }
 .sd-pros li, .sd-cons li { padding-left: 20px; position: relative; }
 .sd-pros li::before { content: "+"; position: absolute; left: 4px; font-weight: 800; color: var(--easy); }
 .sd-cons li::before { content: "−"; position: absolute; left: 4px; font-weight: 800; color: var(--hard); }
+.sd-pros, .sd-cons { gap: 6px; }
+.sd-pros li { color: var(--text); }
+.sd-cons li { color: var(--text); }
+.sd-why { display: block; font-size: 13px; line-height: 1.45; color: var(--text-2); margin-top: 1px; }
+.sd-tradeoff { margin: 2px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--surface); border-left: 3px solid var(--accent); font-size: 13.5px; line-height: 1.45; color: var(--text); }
+.sd-tradeoff b { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); margin-bottom: 2px; }
 .sd-choice { border-left: 3px solid var(--accent); padding: 6px 0 6px 12px; display: flex; flex-direction: column; gap: 4px; }
 .sd-flow { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.45; color: var(--text-2); }
 .sd-tech { display: flex; flex-direction: column; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }

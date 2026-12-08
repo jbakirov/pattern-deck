@@ -107,7 +107,7 @@ export function normalizeDesign(raw) {
     sections: objList(raw.sections, (s) => ({
       title: textOf(s?.title),
       body: textOf(s?.body),
-      options: objList(s?.options, (o) => ({ name: textOf(o?.name), summary: textOf(o?.summary), pros: textList(o?.pros), cons: textList(o?.cons) }), 'name'),
+      options: objList(s?.options, (o) => ({ name: textOf(o?.name), summary: textOf(o?.summary), pros: textList(o?.pros), cons: textList(o?.cons), prosWhy: textList(o?.prosWhy), consWhy: textList(o?.consWhy), tradeoff: textOf(o?.tradeoff) }), 'name'),
       choice: textOf(s?.choice),
       followUps: objList(s?.followUps, (f) => ({ question: textOf(f?.question), answer: textOf(f?.answer) }), 'question'),
     }), 'title'),

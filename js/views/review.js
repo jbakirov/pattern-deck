@@ -188,8 +188,9 @@ export async function render(root, params, isStale) {
             <div class="sd-opt">
               <div class="sd-opt-name">${inlineMd(o.name)}</div>
               ${o.summary ? `<div class="md">${mdLite(o.summary)}</div>` : ''}
-              ${o.pros.length ? `<ul class="sd-pros">${o.pros.map((p) => `<li>${inlineMd(p)}</li>`).join('')}</ul>` : ''}
-              ${o.cons.length ? `<ul class="sd-cons">${o.cons.map((p) => `<li>${inlineMd(p)}</li>`).join('')}</ul>` : ''}
+              ${o.pros.length ? `<ul class="sd-pros">${o.pros.map((p, k) => `<li>${inlineMd(p)}${o.prosWhy[k] ? `<span class="sd-why">${inlineMd(o.prosWhy[k])}</span>` : ''}</li>`).join('')}</ul>` : ''}
+              ${o.cons.length ? `<ul class="sd-cons">${o.cons.map((p, k) => `<li>${inlineMd(p)}${o.consWhy[k] ? `<span class="sd-why">${inlineMd(o.consWhy[k])}</span>` : ''}</li>`).join('')}</ul>` : ''}
+              ${o.tradeoff ? `<p class="sd-tradeoff"><b>Trade-off</b> ${inlineMd(o.tradeoff)}</p>` : ''}
             </div>`).join('')}
           ${s.choice ? `<div class="sd-choice"><div class="sd-h">What we choose and why</div>${mdLite(s.choice)}</div>` : ''}
           ${s.followUps.length ? `
