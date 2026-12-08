@@ -257,11 +257,7 @@ export async function render(root, params, isStale) {
             <summary>${esc(f.question)}</summary>
             <div class="followup-body">
               <p>${esc(f.answer)}</p>
-              ${f.time || f.space ? `
-                <div class="grid2">
-                  <div class="stat"><span>Time</span><span class="mono">${esc(f.time || '—')}</span></div>
-                  <div class="stat"><span>Space</span><span class="mono">${esc(f.space || '—')}</span></div>
-                </div>` : ''}
+              ${complexity(f)}
               ${f.code && settings.showCode ? renderCode(f.code, { wrap: settings.wrapCode }) : ''}
               ${tabIndex >= 0 && sols.length > 1 ? `<button type="button" class="link-btn small" data-show-sol="${tabIndex}">Show the ${esc(f.tab)} solution ↑</button>` : ''}
               ${tabIndex >= 0 && sols.length === 1 ? `<p class="muted small">The solution above already does this.</p>` : ''}
@@ -271,15 +267,29 @@ export async function render(root, params, isStale) {
       </section>`;
   }
 
+  /** Time and space, each with the reason when the card has one. */
+  function complexity(x) {
+    if (!x.time && !x.space) return '';
+    if (!x.timeWhy && !x.spaceWhy) {
+      return `
+        <div class="grid2">
+          <div class="stat"><span>Time</span><span class="mono">${esc(x.time || '—')}</span></div>
+          <div class="stat"><span>Space</span><span class="mono">${esc(x.space || '—')}</span></div>
+        </div>`;
+    }
+    const row = (name, value, why) => `
+      <div class="cx-row">
+        <div class="cx-head"><span>${name}</span><span class="mono">${esc(value || '—')}</span></div>
+        ${why ? `<p class="cx-why">${esc(why)}</p>` : ''}
+      </div>`;
+    return `<div class="cx">${row('Time', x.time, x.timeWhy)}${row('Space', x.space, x.spaceWhy)}</div>`;
+  }
+
   function solutionBody(s) {
     const source = s.source && s.source !== 'mine' ? ` · ${esc(s.source)}` : '';
     return `
-      ${s.time || s.space ? `
-        <div class="grid2">
-          <div class="stat"><span>Time</span><span class="mono">${esc(s.time || '—')}</span></div>
-          <div class="stat"><span>Space</span><span class="mono">${esc(s.space || '—')}</span></div>
-        </div>` : ''}
       ${s.explanation ? `<p class="sol-why">${esc(s.explanation)}</p>` : ''}
+      ${complexity(s)}
       ${settings.showCode && s.code ? `
         <div class="code-head">
           <span class="muted small">${esc(langName(s.language))}${source}</span>

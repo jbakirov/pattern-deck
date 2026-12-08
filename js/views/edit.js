@@ -170,7 +170,9 @@ export async function render(root, params, isStale) {
           <input data-f="time" class="mono" ${NO_AUTOCORRECT} value="${esc(s.time)}" aria-label="Solution ${i + 1} time complexity" placeholder="Time: O(n)">
           <input data-f="space" class="mono" ${NO_AUTOCORRECT} value="${esc(s.space)}" aria-label="Solution ${i + 1} space complexity" placeholder="Space: O(1)">
         </div>
-        <textarea data-f="explanation" rows="2" aria-label="Solution ${i + 1} explanation" placeholder="Why this complexity, e.g. each index enters and leaves the window once">${esc(s.explanation)}</textarea>
+        <textarea data-f="explanation" rows="2" aria-label="Solution ${i + 1} explanation" placeholder="How it works, in a sentence or two">${esc(s.explanation)}</textarea>
+        <textarea data-f="timeWhy" rows="2" aria-label="Solution ${i + 1} why this time" placeholder="Why this time, e.g. each index enters and leaves the window once">${esc(s.timeWhy)}</textarea>
+        <textarea data-f="spaceWhy" rows="2" aria-label="Solution ${i + 1} why this space" placeholder="Why this space, e.g. the map holds at most k characters">${esc(s.spaceWhy)}</textarea>
       </fieldset>`).join('');
   }
   drawSolutions();
@@ -287,6 +289,8 @@ export async function render(root, params, isStale) {
           time: s.time.trim(),
           space: s.space.trim(),
           explanation: s.explanation.trim(),
+          timeWhy: (s.timeWhy || '').trim(),
+          spaceWhy: (s.spaceWhy || '').trim(),
         }))
         .filter((s) => s.code || s.explanation || s.time || s.space),
       code: '', // older single-solution fields, now kept in solutions

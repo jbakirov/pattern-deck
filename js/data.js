@@ -9,7 +9,7 @@
 //   number, title, slug, difficulty, patterns (or tags / topicTags), statement, example,
 //   signature (empty Java method stub), constraints (one per line),
 //   examples: [{ input, output, explanation, image }], figures: [image] (images as data:image URIs),
-//   insight, gotcha, url, srs, and solutions: [{ label, language, code, time, space, explanation, source }],
+//   insight, gotcha, url, srs, and solutions: [{ label, language, code, time, space, explanation, timeWhy, spaceWhy, source }],
 //   followUps: [{ question, answer, tab, code, time, space }] (tab = the label of a solution that answers it)
 //   deck: 'coding' (default) or 'design'. System design cards keep their answer in `design`:
 //   { summary, functional, nonFunctional, estimates, flow, keyDecisions: [{ title, why }],
@@ -70,7 +70,7 @@ export function blankCard(id) {
 export const SOLUTION_LABELS = ['Brute force', 'Better', 'Optimized', 'Alternative'];
 
 export function blankSolution(label = 'Optimized') {
-  return { label, language: 'java', code: '', time: '', space: '', explanation: '', source: 'mine' };
+  return { label, language: 'java', code: '', time: '', space: '', explanation: '', timeWhy: '', spaceWhy: '', source: 'mine' };
 }
 
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
@@ -126,6 +126,8 @@ export function normalizeFollowUp(raw) {
     code: str(raw?.code).replace(/\s+$/, ''),
     time: str(raw?.time).trim(),
     space: str(raw?.space).trim(),
+    timeWhy: str(raw?.timeWhy).trim(),
+    spaceWhy: str(raw?.spaceWhy).trim(),
   };
   return f.question ? f : null;
 }
@@ -138,6 +140,8 @@ export function normalizeSolution(raw) {
     time: str(raw?.time).trim(),
     space: str(raw?.space).trim(),
     explanation: str(raw?.explanation ?? raw?.why).trim(),
+    timeWhy: str(raw?.timeWhy).trim(),
+    spaceWhy: str(raw?.spaceWhy).trim(),
     source: str(raw?.source).trim() || 'mine',
   };
 }
